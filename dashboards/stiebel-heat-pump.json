@@ -253,7 +253,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "(stiebel_tank_temperature_celsius or stiebel_boiler_tank_temperature_celsius)",
+          "expr": "stiebel_tank_temperature_celsius",
           "format": "time_series",
           "instant": true,
           "legendFormat": "Warmwassertemperatur",
@@ -264,7 +264,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "((stiebel_tank_eco_setpoint_celsius or stiebel_boiler_tank_eco_setpoint_celsius) and on () stiebel_operating_mode{mode=\"Eco-Betrieb\"}) or (stiebel_tank_comfort_setpoint_celsius or stiebel_boiler_tank_comfort_setpoint_celsius)",
+          "expr": "(stiebel_tank_eco_setpoint_celsius and on () stiebel_operating_mode{mode=\"Eco-Betrieb\"}) or stiebel_tank_comfort_setpoint_celsius",
           "format": "time_series",
           "instant": true,
           "legendFormat": "Speicher-Soll",
@@ -1642,7 +1642,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "avg_over_time(stiebel_flow_temperature_celsius{sensor=\"manager\"}[$__interval]) or on () avg_over_time(stiebel_boiler_flow_temperature_celsius[$__interval])",
+          "expr": "avg_over_time(stiebel_flow_temperature_celsius{sensor=\"manager\"}[$__interval])",
           "hide": false,
           "interval": "",
           "legendFormat": "Vorlauf",
@@ -1655,7 +1655,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "avg_over_time(stiebel_return_temperature_celsius{sensor=\"manager\"}[$__interval]) or on () avg_over_time(stiebel_boiler_return_temperature_celsius[$__interval])",
+          "expr": "avg_over_time(stiebel_return_temperature_celsius{sensor=\"manager\"}[$__interval])",
           "legendFormat": "Rücklauf",
           "range": true,
           "refId": "B"
@@ -1816,7 +1816,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "avg_over_time(stiebel_tank_temperature_celsius[$__interval]) or on () avg_over_time(stiebel_boiler_tank_temperature_celsius[$__interval])",
+          "expr": "avg_over_time(stiebel_tank_temperature_celsius[$__interval])",
           "legendFormat": "Speicher",
           "range": true,
           "refId": "D"
@@ -1827,7 +1827,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "((stiebel_tank_eco_setpoint_celsius or stiebel_boiler_tank_eco_setpoint_celsius) and on () stiebel_operating_mode{mode=\"Eco-Betrieb\"}) or (stiebel_tank_comfort_setpoint_celsius or stiebel_boiler_tank_comfort_setpoint_celsius)",
+          "expr": "(stiebel_tank_eco_setpoint_celsius and on () stiebel_operating_mode{mode=\"Eco-Betrieb\"}) or stiebel_tank_comfort_setpoint_celsius",
           "legendFormat": "Speicher-Soll",
           "refId": "F",
           "range": true
