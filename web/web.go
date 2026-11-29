@@ -118,7 +118,7 @@ var sections = []section{
 	}},
 }
 
-// analysis are the values of the control panel menu Diagnose › Analyse Wärmepumpe (expansion valve, superheat
+// analysis are the values of the heat pump analysis menu of the control panel (expansion valve, superheat
 // control, inverter). They are not regular metrics yet: the heat module answers them as test values with
 // -test-metrics (docs/heat-pump-registers.md, 2026-11-28), raw values scaled by 10 or 100.
 var analysis = []section{
@@ -137,10 +137,36 @@ var analysis = []section{
 	}},
 	{"Inverter", []item{
 		{"motor_current", "Strom Motor", testValue("heater", "0x06B4", 10), ampere},
-		{"inverter_ambient", "Umgebungstemperatur", testValue("heater", "0xC1E6", 10), celsius},
-		{"inverter_compressor", "Temperatur Verdichter", testValue("heater", "0xC1E7", 10), celsius},
-		{"inverter_fan", "Temperatur Lüfter", testValue("heater", "0xC2C2", 10), celsius},
+		{"inverter_compressor", "Endstufe Verdichter", testValue("heater", "0xC1E7", 10), celsius},
+		{"inverter_fan", "Endstufe Lüfter", testValue("heater", "0xC2C2", 10), celsius},
+		{"inverter_ambient", "Inverter innen", testValue("heater", "0xC1E6", 10), celsius},
 	}},
+}
+
+// hints explain values in a tooltip; the analysis values carry the control panel's name in quotes. The inverter
+// temperatures are interpreted from their behavior (docs/heat-pump-registers.md, 2026-11-29).
+var hints = map[string]string{
+	"exv_opening": "Öffnung des elektronischen Expansionsventils (EXV). Damit stellt der Regler die Überhitzung ein. " +
+		"Bedienteil: „Öffnungsgrad EXV“.",
+	"exv_pilot": "Vorsteuerwert: die Öffnung, die der Regler für den aktuellen Betriebspunkt erwartet; die " +
+		"Überhitzungsregelung korrigiert davon ausgehend. Bedienteil: „Vorsteuer-Öffnungsgrad EXV“.",
+	"bypass_opening": "Öffnung des Bypassventils im Kältekreis; die genaue Funktion ist nicht dokumentiert. " +
+		"Bedienteil: „Öffnungsgrad Bypassventil“.",
+	"superheat_setpoint": "Gewünschte Überhitzung: um so viel soll das Kältemittel am Verdampferaustritt wärmer " +
+		"sein als seine Verdampfungstemperatur. Bedienteil: „Soll-Überhitzung“.",
+	"superheat": "Gemessene Überhitzung am Verdampfer. Während einer Abtauung ohne Aussage (die Regelung ist dann " +
+		"aus). Bedienteil: „Ist-Überhitzung-V“.",
+	"superheat_deviation": "Ist minus Soll der Überhitzung. Bedienteil: „Regelabweichung“.",
+	"exv_p":               "Proportionalanteil des Reglers für das Expansionsventil. Bedienteil: „P-Faktor“.",
+	"exv_i":               "Integralanteil des Reglers für das Expansionsventil. Bedienteil: „I-Faktor“.",
+	"exv_d":               "Differentialanteil des Reglers für das Expansionsventil. Bedienteil: „D-Faktor“.",
+	"motor_current":       "Strom des Verdichtermotors, gemessen vom Inverter. Bedienteil: „Strom Motor“.",
+	"inverter_compressor": "Kühlkörper der Leistungselektronik, die den Verdichtermotor antreibt; folgt dem " +
+		"Motorstrom und kühlt bei Stillstand schnell ab. Bedienteil: „Temperatur INV-Verdichter“.",
+	"inverter_fan": "Leistungselektronik des Lüftermotors – nicht die Luft am Lüfter. Kühlt ab, wenn der Lüfter " +
+		"steht. Bedienteil: „Temperatur INV-Lüfter“.",
+	"inverter_ambient": "Luft im Inverter-Gehäuse des Außengeräts, nicht die Außentemperatur. Steigt bei " +
+		"Stillstand, weil der Lüfter dann nicht mehr kühlt. Bedienteil: „Umgebungstemperatur INV“.",
 }
 
 // value is the JSON representation of an item; Value is null without data.
@@ -204,7 +230,7 @@ func secure(next http.Handler) http.Handler {
 }
 
 type pageItem struct {
-	Key, Label, Text, State string
+	Key, Label, Text, State, Hint string
 }
 
 type pageSection struct {
@@ -258,7 +284,9 @@ func pageSections(secs []section, s *snapshot) (pages []pageSection, known bool)
 		for _, it := range sec.items {
 			v := it.evaluate(s)
 			known = known || v.Value != nil
-			ps.Items = append(ps.Items, pageItem{Key: it.key, Label: it.label, Text: v.Text, State: v.State})
+			ps.Items = append(ps.Items, pageItem{
+				Key: it.key, Label: it.label, Text: v.Text, State: v.State, Hint: hints[it.key],
+			})
 		}
 		pages = append(pages, ps)
 	}

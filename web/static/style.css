@@ -162,6 +162,44 @@ dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align
 .item[data-state="warn"] dd,
 .tile[data-state="warn"] dd[data-value] { color: var(--warn); }
 
+/* explanation of a value: tooltip above the row on hover, and on focus/tap for touch screens and keyboards */
+.item { position: relative; }
+.hint {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-left: 0.25rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--muted);
+  font: italic 600 0.8rem/1 Georgia, serif;
+  vertical-align: middle;
+  cursor: help;
+}
+.hint:hover, .hint:focus-visible { color: var(--text); border-color: var(--muted); }
+.hint:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.hint:hover::after, .hint:focus::after {
+  content: attr(data-hint);
+  position: absolute;
+  z-index: 10;
+  left: 0;
+  right: 0;
+  bottom: calc(100% - 0.25rem);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+  font: 400 0.875rem/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+}
+
 /* tabs: Übersicht / Analyse */
 .tabs {
   display: flex;

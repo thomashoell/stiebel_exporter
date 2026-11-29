@@ -383,14 +383,14 @@ func TestAnalysis(t *testing.T) {
 			t.Errorf("page does not contain %q", want)
 		}
 	}
-	if strings.Contains(body, "Keine Analysewerte") {
+	if strings.Contains(body, "ohne <code>-test-metrics</code>") {
 		t.Error("hint about missing analysis values although they are known")
 	}
 }
 
 func TestAnalysisWithoutTestMetrics(t *testing.T) {
 	srv := testServer(t, testRegistry(t, true, "Komfortbetrieb"))
-	if _, _, body := get(t, srv.URL+"/"); !strings.Contains(body, "Keine Analysewerte") {
+	if _, _, body := get(t, srv.URL+"/"); !strings.Contains(body, "ohne <code>-test-metrics</code>") {
 		t.Error("no hint about missing analysis values")
 	}
 }
