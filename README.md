@@ -5,31 +5,37 @@
 
 *stiebel_exporter* reads values from a Stiebel Eltron heat pump over its CAN bus (Elster protocol) and exports
 them as Prometheus metrics. It acts like ComfortSoft (CAN ID `0x680`): every interval it requests a fixed set
-of values from the boiler (`0x180`) and the heat module (`0x500`) and exports the responses.
+of values from the heat pump manager (WPM, `0x180` – "Kessel" in the Elster table) and the heat module (`0x500`)
+and exports the responses.
 
-The project was called *wlp_exporter* before; the metric names did not change. When upgrading a host, stop and
+**Renamed in 3.0:** the `stiebel_boiler_*` metrics lost the misleading "boiler" (0x180 is the heat pump manager):
+`stiebel_boiler_flow/return_temperature_celsius` → `stiebel_flow/return_temperature_celsius{sensor="manager"}`,
+the heat pump's own sensors `stiebel_heater_flow/return_temperature_celsius` →
+`stiebel_flow/return_temperature_celsius{sensor="heat_pump"}`, `stiebel_boiler_tank_*` → `stiebel_tank_*`; the label
+`unit="boiler"` of the exporter metrics → `unit="manager"`, the test unit `manager` (0x480) → `0x480`. The
+dashboard queries the new and the old names, so the history stays visible.
+
+The project was called *wlp_exporter* before; the metric names did not change then. When upgrading a host, stop and
 disable the old `wlp_exporter` service before enabling `stiebel_exporter`.
 
 ## Metrics
 
 | Metric | Labels | Elster indexes |
 |---|---|---|
-| `stiebel_boiler_flow_temperature_celsius` | | `WPVORLAUFIST` (0x01D6) |
-| `stiebel_boiler_return_temperature_celsius` | | `RUECKLAUFISTTEMP` (0x0016) |
-| `stiebel_boiler_tank_temperature_celsius` | | `SPEICHERISTTEMP` (0x000E) |
+| `stiebel_flow_temperature_celsius` | `sensor` | `manager`: `WPVORLAUFIST` (0x01D6), heating circuit, sensor of the manager – the value the heating curve controls; `heat_pump`: `VORLAUFISTTEMP_WP_IWS` (0x0822), sensor inside the heat pump (~0.5 K higher while running, several K lower while the compressor stands still) |
+| `stiebel_return_temperature_celsius` | `sensor` | `manager`: `RUECKLAUFISTTEMP` (0x0016), heating circuit; `heat_pump`: `RUECKLAUFISTTEMP_WP_IWS` (0x0823), sensor inside the heat pump (~1 K lower while running) |
+| `stiebel_tank_temperature_celsius` | | `SPEICHERISTTEMP` (0x000E) |
 | `stiebel_outdoor_temperature_celsius` | | `AUSSENTEMP` (0x000C) |
 | `stiebel_heater_hot_gas_temperature_celsius` | | `HEISSGAS_TEMP` (0x0265) |
 | `stiebel_compressor_modulation_percent` | | `SOLLDREHZAHL_VERDICHTER_2` (0x063D): 0 while standing still (also at the start of a defrost), otherwise ~28–100 |
 | `stiebel_compressor_running` | | bit 0x10 of `VERDICHTER` (0x07A8); also 1 in the reverse-cycle part of a defrost |
 | `stiebel_booster_heater_stages` | | bits 0x40/0x80 of `VERDICHTER` (0x07A8): number of active electric heating elements, 0–3 |
 | `stiebel_heating_flow_setpoint_celsius` | | `KESSELSOLLTEMP` (0x0002) |
-| `stiebel_boiler_tank_setpoint_celsius` | | `SPEICHERSOLLTEMP` (0x0003); not the effective set point, keeps the Komfort value in Eco-Betrieb |
-| `stiebel_boiler_tank_comfort_setpoint_celsius` | | `EINSTELL_SPEICHERSOLLTEMP` (0x0013): hot water set point of Komfortbetrieb |
-| `stiebel_boiler_tank_eco_setpoint_celsius` | | `EINSTELL_SPEICHERSOLLTEMP2` (0x0A06): hot water set point of Eco-Betrieb |
+| `stiebel_tank_setpoint_celsius` | | `SPEICHERSOLLTEMP` (0x0003); not the effective set point, keeps the Komfort value in Eco-Betrieb |
+| `stiebel_tank_comfort_setpoint_celsius` | | `EINSTELL_SPEICHERSOLLTEMP` (0x0013): hot water set point of Komfortbetrieb |
+| `stiebel_tank_eco_setpoint_celsius` | | `EINSTELL_SPEICHERSOLLTEMP2` (0x0A06): hot water set point of Eco-Betrieb |
 | `stiebel_room_comfort_setpoint_celsius` | | `RAUMSOLLTEMP_I` (0x0005) |
 | `stiebel_operating_mode` | `mode` | `PROGRAMMSCHALTER` (0x0112); value = raw code, e.g. 768 = `Komfortbetrieb` |
-| `stiebel_heater_flow_temperature_celsius` | | `VORLAUFISTTEMP_WP_IWS` (0x0822) |
-| `stiebel_heater_return_temperature_celsius` | | `RUECKLAUFISTTEMP_WP_IWS` (0x0823) |
 | `stiebel_heater_fan_speed_percent` | | `LUEFTERDREHZAHL` (0x0833) |
 | `stiebel_heater_high_pressure_bar`, `stiebel_heater_low_pressure_bar` | | `ANZEIGE_HOCHDRUCK`/`ANZEIGE_NIEDERDRUCK` (0x07A6/0x07A7) |
 | `stiebel_heating_cycle_active` | | bit 0x0200 of `ABTAUUNGAKTIV` (0x0061): compressor start to stop, including the defrosts in between |
@@ -52,11 +58,12 @@ The exporter itself exposes `stiebel_exporter_build_info`, `stiebel_exporter_res
 
 ### Experimental metrics
 
-With `-test-metrics`, the exporter additionally asks the boiler, the heat module and the manager (`0x480`) for
+With `-test-metrics`, the exporter additionally asks the manager (`0x180`, `unit="manager"`, and its second address
+`0x480`), the heat module and `0x514` for
 the Elster indexes listed in `metrics/testmetrics.go` and exports every answer as
 
 ```
-test_stiebel_register_value{unit="manager",index="0x0074",name="EVU_SPERRE_AKTIV"} 1
+test_stiebel_register_value{unit="0x480",index="0x0074",name="EVU_SPERRE_AKTIV"} 1
 ```
 
 Indexes a unit doesn't know never show up. An index that already feeds a regular metric is not requested twice;
@@ -64,7 +71,7 @@ its decoded value is exported as test value in addition (e.g. all bits of a bit 
 Elster table are exported with an empty `name`, decoded as plain 16 bit integers. With test metrics, the two bus
 participants that are not identified yet (`unit="0x100"`, `unit="0x700"`) are listened to: they don't answer
 requests, but their responses to other participants are picked up. Mind the bus load: every test index is requested
-from boiler, heater and manager once per `-test-interval` (~50 ms each), so use `-test-interval 1m` or longer with
+from every asked unit once per `-test-interval` (~50 ms each), so use `-test-interval 1m` or longer with
 many test indexes. Names and scaling come from the can_progs table and are not verified:
 compare the values with the heat pump's display, then promote the useful ones to proper `stiebel_*` metrics.
 The test values are polled once per `-test-interval` (each request takes ~50 ms of bus time).
@@ -184,7 +191,7 @@ To try the exporter without a heat pump, use a virtual CAN interface and answer 
 ```bash
 sudo modprobe vcan && sudo ip link add dev vcan0 type vcan && sudo ip link set up vcan0
 ./stiebel_exporter -device vcan0 -log-level debug &
-cansend vcan0 180#D2000C007B    # boiler: outdoor temperature 12.3 °C
+cansend vcan0 180#D2000C007B    # manager (0x180): outdoor temperature 12.3 °C
 curl -s localhost:9000/metrics | grep outdoor
 ```
 

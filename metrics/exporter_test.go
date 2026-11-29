@@ -73,10 +73,10 @@ func TestHandleFrame(t *testing.T) {
 		metric string
 		want   string
 	}{
-		{"return temperature", stiebel.Kessel, 0x0016, 215, "stiebel_boiler_return_temperature_celsius", "stiebel_boiler_return_temperature_celsius 21.5"},
-		{"flow temperature", stiebel.Kessel, 0x01D6, 300, "stiebel_boiler_flow_temperature_celsius", "stiebel_boiler_flow_temperature_celsius 30"},
+		{"return temperature", stiebel.Kessel, 0x0016, 215, "stiebel_return_temperature_celsius", `stiebel_return_temperature_celsius{sensor="manager"} 21.5`},
+		{"flow temperature", stiebel.Kessel, 0x01D6, 300, "stiebel_flow_temperature_celsius", `stiebel_flow_temperature_celsius{sensor="manager"} 30`},
 		{"negative outdoor temperature", stiebel.Kessel, 0x000C, 0xFFF6, "stiebel_outdoor_temperature_celsius", "stiebel_outdoor_temperature_celsius -1"},
-		{"tank temperature", stiebel.Kessel, 0x000E, 482, "stiebel_boiler_tank_temperature_celsius", "stiebel_boiler_tank_temperature_celsius 48.2"},
+		{"tank temperature", stiebel.Kessel, 0x000E, 482, "stiebel_tank_temperature_celsius", "stiebel_tank_temperature_celsius 48.2"},
 		{"electrical power water day Wh", stiebel.Kessel, 0x091A, 512, "stiebel_electrical_power_consumption_watt_hours",
 			`stiebel_electrical_power_consumption_watt_hours{component="water",magnitude="WH",time_frame="day"} 512`},
 		{"electrical power heat total MWh", stiebel.Kessel, 0x0921, 7, "stiebel_electrical_power_consumption_watt_hours",
@@ -101,14 +101,14 @@ func TestHandleFrame(t *testing.T) {
 		{"no defrost", stiebel.Heizmodul, 0x07A8, 0x0018, "stiebel_heater_defrost_active", "stiebel_heater_defrost_active 0"},
 		{"hot gas temperature", stiebel.Heizmodul, 0x0265, 652, "stiebel_heater_hot_gas_temperature_celsius", "stiebel_heater_hot_gas_temperature_celsius 65.2"},
 		{"heating flow set point", stiebel.Kessel, 0x0002, 324, "stiebel_heating_flow_setpoint_celsius", "stiebel_heating_flow_setpoint_celsius 32.4"},
-		{"tank set point", stiebel.Kessel, 0x0003, 480, "stiebel_boiler_tank_setpoint_celsius", "stiebel_boiler_tank_setpoint_celsius 48"},
-		{"tank comfort set point", stiebel.Kessel, 0x0013, 480, "stiebel_boiler_tank_comfort_setpoint_celsius", "stiebel_boiler_tank_comfort_setpoint_celsius 48"},
-		{"tank eco set point", stiebel.Kessel, 0x0A06, 470, "stiebel_boiler_tank_eco_setpoint_celsius", "stiebel_boiler_tank_eco_setpoint_celsius 47"},
+		{"tank set point", stiebel.Kessel, 0x0003, 480, "stiebel_tank_setpoint_celsius", "stiebel_tank_setpoint_celsius 48"},
+		{"tank comfort set point", stiebel.Kessel, 0x0013, 480, "stiebel_tank_comfort_setpoint_celsius", "stiebel_tank_comfort_setpoint_celsius 48"},
+		{"tank eco set point", stiebel.Kessel, 0x0A06, 470, "stiebel_tank_eco_setpoint_celsius", "stiebel_tank_eco_setpoint_celsius 47"},
 		{"room comfort set point", stiebel.Kessel, 0x0005, 220, "stiebel_room_comfort_setpoint_celsius", "stiebel_room_comfort_setpoint_celsius 22"},
 		{"operating mode", stiebel.Kessel, 0x0112, 0x0300, "stiebel_operating_mode", `stiebel_operating_mode{mode="Komfortbetrieb"} 768`},
 		{"unknown operating mode", stiebel.Kessel, 0x0112, 0x0900, "stiebel_operating_mode", `stiebel_operating_mode{mode="unknown"} 2304`},
-		{"heater flow temperature", stiebel.Heizmodul, 0x0822, 308, "stiebel_heater_flow_temperature_celsius", "stiebel_heater_flow_temperature_celsius 30.8"},
-		{"heater return temperature", stiebel.Heizmodul, 0x0823, 252, "stiebel_heater_return_temperature_celsius", "stiebel_heater_return_temperature_celsius 25.2"},
+		{"heater flow temperature", stiebel.Heizmodul, 0x0822, 308, "stiebel_flow_temperature_celsius", `stiebel_flow_temperature_celsius{sensor="heat_pump"} 30.8`},
+		{"heater return temperature", stiebel.Heizmodul, 0x0823, 252, "stiebel_return_temperature_celsius", `stiebel_return_temperature_celsius{sensor="heat_pump"} 25.2`},
 		{"fan speed", stiebel.Heizmodul, 0x0833, 76, "stiebel_heater_fan_speed_percent", "stiebel_heater_fan_speed_percent 76"},
 		{"heating cycle", stiebel.Heizmodul, 0x0061, 512, "stiebel_heating_cycle_active", "stiebel_heating_cycle_active 1"},
 		{"heating cycle with other bit", stiebel.Heizmodul, 0x0061, 768, "stiebel_heating_cycle_active", "stiebel_heating_cycle_active 1"},
@@ -163,7 +163,7 @@ func TestHandleFrameIgnored(t *testing.T) {
 
 			got, err := testutil.GatherAndCount(reg,
 				"stiebel_outdoor_temperature_celsius",
-				"stiebel_boiler_return_temperature_celsius")
+				"stiebel_heater_hot_gas_temperature_celsius")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -171,9 +171,12 @@ func TestHandleFrameIgnored(t *testing.T) {
 			if v := testutil.ToFloat64(e.gauges.outdoorTemperature); v != 0 || got != 2 {
 				t.Errorf("outdoor temperature changed to %v", v)
 			}
+			if v := testutil.ToFloat64(e.gauges.returnTemperature.WithLabelValues(sensorManager)); v != 0 {
+				t.Errorf("return temperature changed to %v", v)
+			}
 
 			var responses float64
-			for _, u := range []string{"boiler", "heater", "manager"} {
+			for _, u := range []string{"manager", "heater", "0x480"} {
 				responses += testutil.ToFloat64(e.responses.WithLabelValues(u))
 			}
 			if responses != tt.responses {
@@ -191,13 +194,13 @@ func TestResponsesAreCounted(t *testing.T) {
 	e.HandleFrame(response(stiebel.Kessel, 0x000E, 100))
 	e.HandleFrame(response(stiebel.Heizmodul, 0x0265, 100))
 
-	if v := testutil.ToFloat64(e.responses.WithLabelValues("boiler")); v != 2 {
-		t.Errorf("boiler responses = %v, want 2", v)
+	if v := testutil.ToFloat64(e.responses.WithLabelValues("manager")); v != 2 {
+		t.Errorf("manager responses = %v, want 2", v)
 	}
 	if v := testutil.ToFloat64(e.responses.WithLabelValues("heater")); v != 1 {
 		t.Errorf("heater responses = %v, want 1", v)
 	}
-	if v := testutil.ToFloat64(e.lastResponse.WithLabelValues("boiler")); v < float64(before) {
+	if v := testutil.ToFloat64(e.lastResponse.WithLabelValues("manager")); v < float64(before) {
 		t.Errorf("last response timestamp %v is before %v", v, before)
 	}
 }
@@ -331,10 +334,10 @@ func TestMetricNames(t *testing.T) {
 		got[mf.GetName()] = true
 	}
 	for _, name := range []string{
-		"stiebel_boiler_flow_temperature_celsius",
-		"stiebel_boiler_return_temperature_celsius",
+		"stiebel_flow_temperature_celsius",
+		"stiebel_return_temperature_celsius",
 		"stiebel_outdoor_temperature_celsius",
-		"stiebel_boiler_tank_temperature_celsius",
+		"stiebel_tank_temperature_celsius",
 		"stiebel_heater_hot_gas_temperature_celsius",
 		"stiebel_exporter_publish_errors_total",
 	} {
@@ -374,7 +377,7 @@ func TestTestMetrics(t *testing.T) {
 	regular := len(bus.frames)
 
 	e.PollTest(context.Background())
-	// boiler, heater, manager and 0x514 are asked; 0x100 and 0x700 are only listened to
+	// manager (0x180), heater, 0x480 and 0x514 are asked; 0x100 and 0x700 are only listened to
 	if got, want := len(bus.frames)-regular, len(testIndexes)*4-1; got != want {
 		t.Errorf("test poll sent %d requests, want %d", got, want)
 	}
@@ -390,8 +393,8 @@ func TestTestMetrics(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`test_stiebel_register_value{index="0x0074",name="EVU_SPERRE_AKTIV",unit="manager"} 1`,
-		`test_stiebel_register_value{index="0x07A6",name="ANZEIGE_HOCHDRUCK",unit="boiler"} 186.1`,
+		`test_stiebel_register_value{index="0x0074",name="EVU_SPERRE_AKTIV",unit="0x480"} 1`,
+		`test_stiebel_register_value{index="0x07A6",name="ANZEIGE_HOCHDRUCK",unit="manager"} 186.1`,
 		`test_stiebel_register_value{index="0x07A6",name="ANZEIGE_HOCHDRUCK",unit="heater"} 186.1`,
 	} {
 		if !strings.Contains(string(got), want+"\n") {
