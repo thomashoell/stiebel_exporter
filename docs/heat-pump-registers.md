@@ -390,3 +390,18 @@ First minutes with 2.7.1-snapshot.c3e1d59 (filter for answers addressed to the e
 - SOFTWARE_NUMMER of the heat module 446 in all 541 minutes; 0xFE1D and 0xFE1E without a single deviation.
 - The motor current only loosely follows the modulation (r = 0.42 while running) – not usable as a simple
   proxy for the modulation; compare it with the WPM's power counters next.
+
+### 2026-11-29: What do the inverter temperatures measure?
+
+The heat pump stands outside, the fan sits in front of the inverter. Data since 28.11. 22:00 (outdoor −3.1 … +0.2 °C,
+correlations while the compressor runs):
+
+| Index | Panel | Range | Behaviour | Interpretation |
+|---|---|---|---|---|
+| 0xC1E7 | Temperatur INV-Verdichter | 31.9–62.8 °C | follows the motor current (r = 0.74) and the hot gas (0.73); falls by 8–20 K within 20 min of a stop | heat sink of the **compressor power stage** |
+| 0xC2C2 | Temperatur INV-Lüfter | 29.4–45.7 °C | follows the hot gas (0.81), less the current (0.46); falls when the fan stops (defrost, standstill) | **power stage of the fan motor** (likely on the same heat sink) – not the air at the fan |
+| 0xC1E6 | Umgebungstemperatur INV | 35.5–49.7 °C | hardly follows the current (0.07); **rises by 1.5–3 K during a stop** | **air inside the inverter housing** – cooled by the fan's air flow while running, heated by the residual heat of the power stages when it stops |
+
+None of them falls below ~30 °C even after an hour of standstill (08:00–09:04) at −3 °C – the housing cools down
+slowly or is kept warm (condensation protection?). The web UI labels them "Endstufe Verdichter", "Endstufe Lüfter"
+and "Inverter innen", with the panel's name in the tooltip.

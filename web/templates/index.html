@@ -74,7 +74,8 @@
     <dl>
     {{- range .Items}}
       <div class="item" data-key="{{.Key}}"{{if .State}} data-state="{{.State}}"{{end}}>
-        <dt>{{.Label}}</dt>
+        <dt>{{.Label}}
+          {{- if .Hint}} <button type="button" class="hint" aria-label="Erklärung: {{.Hint}}" data-hint="{{.Hint}}">i</button>{{end}}</dt>
         <dd data-value>{{.Text}}</dd>
       </div>
     {{- end}}
