@@ -13,7 +13,7 @@ and exports the responses.
 the heat pump's own sensors `stiebel_heater_flow/return_temperature_celsius` →
 `stiebel_flow/return_temperature_celsius{sensor="heat_pump"}`, `stiebel_boiler_tank_*` → `stiebel_tank_*`; the label
 `unit="boiler"` of the exporter metrics → `unit="manager"`, the test unit `manager` (0x480) → `0x480`. The
-dashboard queries the new and the old names, so the history stays visible.
+dashboard only queries the new names, so it shows no data recorded before 3.0.
 
 The project was called *wlp_exporter* before; the metric names did not change then. When upgrading a host, stop and
 disable the old `wlp_exporter` service before enabling `stiebel_exporter`.
