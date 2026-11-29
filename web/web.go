@@ -118,7 +118,7 @@ var sections = []section{
 	}},
 }
 
-// analysis are the values of the control panel menu Diagnose › Analyse Wärmepumpe (expansion valve, superheat
+// analysis are the values of the heat pump analysis menu of the control panel (expansion valve, superheat
 // control, inverter). They are not regular metrics yet: the heat module answers them as test values with
 // -test-metrics (docs/heat-pump-registers.md, 2026-11-28), raw values scaled by 10 or 100.
 var analysis = []section{
