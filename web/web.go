@@ -69,8 +69,8 @@ const (
 
 // overview holds the values of the tiles at the top (see hero); they have no section of their own.
 var overview = []item{
-	{"outdoor", "Außentemperatur", gauge("boiler", "stiebel_outdoor_temperature_celsius"), celsius},
-	{"tank", "Warmwasser", gauge("boiler", "stiebel_boiler_tank_temperature_celsius"), celsius},
+	{"outdoor", "Außentemperatur", gauge("manager", "stiebel_outdoor_temperature_celsius"), celsius},
+	{"tank", "Warmwasser", gauge("manager", "stiebel_tank_temperature_celsius"), celsius},
 	{"compressor", "Verdichter", (*snapshot).compressorState, compressorText},
 	{"modulation", "Modulation", gauge("heater", "stiebel_compressor_modulation_percent"), percent},
 	{"booster", "Heizstäbe", gauge("heater", "stiebel_booster_heater_stages"), stages},
@@ -79,18 +79,16 @@ var overview = []item{
 // sections defines the cards below the tiles; the labels follow the Grafana dashboard.
 var sections = []section{
 	{"Heizkreis", []item{
-		{"flow", "Vorlauf", gauge("boiler", "stiebel_boiler_flow_temperature_celsius"), celsius},
-		{"return", "Rücklauf", gauge("boiler", "stiebel_boiler_return_temperature_celsius"), celsius},
-		{"flow_setpoint", "Vorlauf-Soll", gauge("boiler", "stiebel_heating_flow_setpoint_celsius"), celsius},
-		{"heater_flow", "WP-Vorlauf", gauge("heater", "stiebel_heater_flow_temperature_celsius"), celsius},
-		{"heater_return", "WP-Rücklauf", gauge("heater", "stiebel_heater_return_temperature_celsius"), celsius},
-		{"room_setpoint", "Raum-Soll (Komfort)", gauge("boiler", "stiebel_room_comfort_setpoint_celsius"), celsius},
+		{"flow", "Vorlauf", gauge("manager", "stiebel_flow_temperature_celsius/manager"), celsius},
+		{"return", "Rücklauf", gauge("manager", "stiebel_return_temperature_celsius/manager"), celsius},
+		{"flow_setpoint", "Vorlauf-Soll", gauge("manager", "stiebel_heating_flow_setpoint_celsius"), celsius},
+		{"room_setpoint", "Raum-Soll (Komfort)", gauge("manager", "stiebel_room_comfort_setpoint_celsius"), celsius},
 	}},
 	{"Warmwasser", []item{
 		{"tank_setpoint", "Soll (wirksam)", (*snapshot).tankSetpoint, celsius},
-		{"tank_comfort", "Soll Komfort", gauge("boiler", "stiebel_boiler_tank_comfort_setpoint_celsius"), celsius},
-		{"tank_eco", "Soll Eco", gauge("boiler", "stiebel_boiler_tank_eco_setpoint_celsius"), celsius},
-		{"hot_water_charging", "Ladung aktiv", gauge("boiler", "stiebel_hot_water_charging"), yesNo},
+		{"tank_comfort", "Soll Komfort", gauge("manager", "stiebel_tank_comfort_setpoint_celsius"), celsius},
+		{"tank_eco", "Soll Eco", gauge("manager", "stiebel_tank_eco_setpoint_celsius"), celsius},
+		{"hot_water_charging", "Ladung aktiv", gauge("manager", "stiebel_hot_water_charging"), yesNo},
 	}},
 	{"Kältekreis", []item{
 		{"cycle", "Heizzyklus", gauge("heater", "stiebel_heating_cycle_active"), yesNo},
@@ -111,7 +109,7 @@ var sections = []section{
 		{"heat_total", "Wärme gesamt", energyOf(heat, "total"), energy},
 	}},
 	{"Verbindung", []item{
-		{"age_boiler", "Kessel (WPM)", age("boiler"), ageText},
+		{"age_manager", "Manager (WPM)", age("manager"), ageText},
 		{"age_heater", "Wärmepumpe", age("heater"), ageText},
 	}},
 }

@@ -150,7 +150,7 @@ func TestServe(t *testing.T) {
 		body, err := get(url + "/metrics")
 		// a scrape can run while the response is handled, so wait for all of its metrics
 		return body, err == nil && strings.Contains(body, "stiebel_outdoor_temperature_celsius 12.3") &&
-			strings.Contains(body, `stiebel_exporter_responses_total{unit="boiler"} 1`)
+			strings.Contains(body, `stiebel_exporter_responses_total{unit="manager"} 1`)
 	})
 	for _, want := range []string{"stiebel_exporter_build_info{", "go_goroutines"} {
 		if !strings.Contains(body, want) {
