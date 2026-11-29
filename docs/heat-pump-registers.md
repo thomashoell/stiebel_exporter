@@ -405,3 +405,29 @@ correlations while the compressor runs):
 None of them falls below ~30 °C even after an hour of standstill (08:00–09:04) at −3 °C – the housing cools down
 slowly or is kept warm (condensation protection?). The web UI labels them "Endstufe Verdichter", "Endstufe Lüfter"
 and "Inverter innen", with the panel's name in the tooltip.
+
+### 2026-11-29: First frame log (-log-frames, 11:00–13:15 UTC)
+
+Everything the participants exchange besides the exporter (counts per 2 h 15 min). New findings:
+
+- **0x700 is an actuator, commanded by the manager:** the manager *writes* 0xFE1B (0–100), 0xFE1D (diverter valve) and
+  0xFE1E (heating element bit mask) to 0x700, and 0x700 confirms them. 0xFE07 is read by the manager *and* by the
+  heat module (0x500 → 0x700), i.e. a measurement both need (flow rate candidate). The manager polls 0xFDF3–0xFE4C
+  every 5 s.
+- **The manager sends the heat pump its flow set point:** 0x180 writes HILFSKESSELSOLL (0x01D7, 34.5–35.0 °C) to 0x500
+  every ~10 s, and 0x480 writes SPEICHERBEDARF (0x005F, 0 / 512 = hot water demand) and
+  INTEGRAL_REGELABWEICHUNG_RELATIV (0x0917, −995 … 999) – candidates for regular metrics.
+- **Run-time counters of the heat module** (polled by the manager every few minutes): LZ_VERD_1_HEIZBETRIEB (0x07FC)
+  8394 h, LZ_VERD_1_WW_BETRIEB (0x0802) 4146 h, LZ_DHC12 (0x0805) 455 h (≈ LAUFZEIT_2WE 453 h of the booster heater),
+  LAUFZEIT_DHC1/2 (0x0259/0x025A) 56 h each, ABTAUZEIT_VERD1 (0x0808) 186 h; compressor 2 and cooling all 0. Units
+  assumed hours (0x07FC decoded with the table's TypeMilVal as 8.394).
+- The heat module writes to the manager: 0x0A36 (EINGANG14, 23.1–55.7, every ~2 s), BETRIEBSART_WP (0x07F2, 0–6),
+  ABTAUUNGAKTIV, SCHALTFKT_IWS, SONDERKREIS_STATUS, 0x068D, 0xC2C4 – mostly on state changes; and KUEHLFUNKTION
+  (0x063B) to an unknown 0x380.
+- The manager polls 0x0669 (TEST_OBJEKT_40, 1444–7879, changing) from the heat module every ~10 s – meaning open.
+- The panel (0x100) only reads outdoor, tank and return temperature from 0x180 and gets the time from the manager.
+- The heat module answers the manager's 0x0199 with 70 although it reports 446 to the exporter, and the manager writes
+  0x0199 = 331 / 0x019A = 13 (its own software 390-13?) to it – the 70 is probably something else.
+
+**Open:** what 0x0669, 0x0A36 and 0xFE1B are; check the run-time counters against the panel (Diagnose › Laufzeiten?);
+HILFSKESSELSOLL vs. stiebel_heating_flow_setpoint_celsius (35.9 °C at the same time).
