@@ -29,6 +29,12 @@
 </form>
 {{- end}}
 <p id="offline" class="banner" role="status" hidden>Keine Verbindung zum Exporter – die Werte sind nicht aktuell.</p>
+<main>
+<div class="tabs" role="tablist" aria-label="Ansicht">
+  <button type="button" role="tab" id="tab-overview" aria-controls="panel-overview" aria-selected="true">Übersicht</button>
+  <button type="button" role="tab" id="tab-analysis" aria-controls="panel-analysis" aria-selected="false" tabindex="-1">Analyse</button>
+</div>
+<div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
 <dl class="hero">
 {{- range .Hero}}
   <div class="tile" data-key="{{.Key}}"{{if .State}} data-state="{{.State}}"{{end}}>
@@ -40,8 +46,29 @@
   </div>
 {{- end}}
 </dl>
-<main>
-{{- range .Sections}}
+<div class="cards">
+{{- template "sections" .Sections}}
+</div>
+</div>
+<div id="panel-analysis" role="tabpanel" aria-labelledby="tab-analysis" hidden>
+<p class="note">Werte aus dem Menü <q>Analyse Wärmepumpe</q> des Bedienteils: Expansionsventil, Überhitzungsregelung
+  und Inverter. Noch keine regulären Metriken – der Exporter liest sie als Test-Register.</p>
+{{- if not .AnalysisAvailable}}
+<p class="banner" role="status">Keine Analysewerte vorhanden: Der Exporter läuft ohne <code>-test-metrics</code>
+  oder hat sie noch nicht abgefragt (einmal pro <code>-test-interval</code>).</p>
+{{- end}}
+<div class="cards">
+{{- template "sections" .Analysis}}
+</div>
+</div>
+</main>
+<footer>
+  <p>stiebel_exporter {{.Info.Version}} · <a href="/metrics">Metrics</a> · aktualisiert <time id="updated">beim Laden</time></p>
+</footer>
+</body>
+</html>
+{{- define "sections"}}
+{{- range .}}
   <section>
     <h2>{{.Title}}</h2>
     <dl>
@@ -54,9 +81,4 @@
     </dl>
   </section>
 {{- end}}
-</main>
-<footer>
-  <p>stiebel_exporter {{.Info.Version}} · <a href="/metrics">Metrics</a> · aktualisiert <time id="updated">beim Laden</time></p>
-</footer>
-</body>
-</html>
+{{- end}}

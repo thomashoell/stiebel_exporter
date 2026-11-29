@@ -107,7 +107,7 @@ h1 { font-size: 1.5rem; margin: 0 0 0.5rem; }
 .tile .sub { color: var(--muted); font-size: 0.875rem; }
 .tile .sub [data-value] { color: var(--text); font-weight: 600; }
 
-main {
+.cards {
   display: grid;
   gap: var(--space);
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
@@ -135,7 +135,7 @@ dl { margin: 0; }
 .item:first-child { border-top: 0; }
 
 dt { color: var(--muted); }
-dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 
 /* state: the text says it, the dot only supports it */
 .item[data-state] dd::before,
@@ -161,6 +161,33 @@ dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align
 .tile[data-state="warn"] dd[data-value]::before { background: var(--warn); }
 .item[data-state="warn"] dd,
 .tile[data-state="warn"] dd[data-value] { color: var(--warn); }
+
+/* tabs: Übersicht / Analyse */
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: var(--space);
+  border-bottom: 1px solid var(--border);
+}
+.tabs [role="tab"] {
+  font: inherit;
+  min-height: 2.75rem;
+  padding: 0.5rem var(--space);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.tabs [role="tab"][aria-selected="true"] {
+  color: var(--text);
+  font-weight: 600;
+  border-bottom-color: var(--text);
+}
+.tabs [role="tab"]:hover { color: var(--text); }
+.tabs [role="tab"]:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.note { margin: 0 0 var(--space); color: var(--muted); max-width: 60rem; }
 
 footer { margin-top: calc(var(--space) * 1.5); color: var(--muted); font-size: 0.875rem; }
 footer a { color: inherit; }

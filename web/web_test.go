@@ -347,3 +347,50 @@ func TestSetOperatingModeFails(t *testing.T) {
 		t.Errorf("status %d, body %s", status, body)
 	}
 }
+
+func TestAnalysis(t *testing.T) {
+	reg := testRegistry(t, true, "Komfortbetrieb")
+	test := prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "test_stiebel_register_value", Help: "test"},
+		[]string{"unit", "index", "name"})
+	test.WithLabelValues("heater", "0x06B4", "TEST_OBJEKT_115").Set(82)
+	test.WithLabelValues("heater", "0x033D", "INTEGRAL_REGELABWEICHUNG").Set(-17)
+	test.WithLabelValues("heater", "0x07F8", "I_ANTEIL_EXV").Set(82)
+	reg.MustRegister(test)
+
+	s, err := collect(reg, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]value{}
+	for _, it := range allItems() {
+		got[it.key] = it.evaluate(s)
+	}
+	for key, want := range map[string]string{
+		"motor_current":       "8,2 A",
+		"superheat_deviation": "-1,7 K",
+		"exv_i":               "0,82",
+		"exv_opening":         "–", // not polled
+	} {
+		if got[key].Text != want {
+			t.Errorf("%s: got %q, want %q", key, got[key].Text, want)
+		}
+	}
+
+	srv := testServer(t, reg)
+	_, _, body := get(t, srv.URL+"/")
+	for _, want := range []string{`id="panel-analysis"`, `data-key="motor_current"`, `8,2 A`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("page does not contain %q", want)
+		}
+	}
+	if strings.Contains(body, "Keine Analysewerte") {
+		t.Error("hint about missing analysis values although they are known")
+	}
+}
+
+func TestAnalysisWithoutTestMetrics(t *testing.T) {
+	srv := testServer(t, testRegistry(t, true, "Komfortbetrieb"))
+	if _, _, body := get(t, srv.URL+"/"); !strings.Contains(body, "Keine Analysewerte") {
+		t.Error("no hint about missing analysis values")
+	}
+}

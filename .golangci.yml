@@ -25,6 +25,10 @@ linters:
         - G104 # unchecked errors, already covered by errcheck
     misspell:
       locale: US
+      # German words of the control panel that comments quote anywhere in the code, e.g. the menu
+      # "Diagnose › Analyse Wärmepumpe"; in US English they count as misspellings
+      ignore-rules:
+        - analyse
   exclusions:
     generated: lax
     presets:
