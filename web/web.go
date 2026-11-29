@@ -144,7 +144,7 @@ var analysis = []section{
 }
 
 // hints explain values in a tooltip; the analysis values carry the control panel's name in quotes. The inverter
-// temperatures are interpreted from their behaviour (docs/heat-pump-registers.md, 2026-11-29).
+// temperatures are interpreted from their behavior (docs/heat-pump-registers.md, 2026-11-29).
 var hints = map[string]string{
 	"exv_opening": "Öffnung des elektronischen Expansionsventils (EXV). Damit stellt der Regler die Überhitzung ein. " +
 		"Bedienteil: „Öffnungsgrad EXV“.",
