@@ -72,8 +72,9 @@ var testIndexes = []uint16{
 	0x06B4, // "TEST_OBJEKT_115": 0.1 A, "Strom Motor"
 }
 
-// testUnits are the units asked for the test indexes; the manager is not polled for the regular metrics.
-var testUnits = []string{"boiler", "heater", "manager", "0x100", "0x700", "0x514"}
+// testUnits are the units asked for the test indexes; 0x480 (second address of the manager) is not polled for the
+// regular metrics.
+var testUnits = []string{"manager", "heater", "0x480", "0x100", "0x700", "0x514"}
 
 // newTestUnits returns the bus participants that only exist for test metrics: seen on the bus (candump 2026-11-26)
 // but not identified yet – 0x100 reads values from the boiler (probably the FES remote control), 0x700 answers the

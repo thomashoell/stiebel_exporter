@@ -27,15 +27,21 @@ func testRegistry(t *testing.T, answered bool, mode string) *prometheus.Registry
 		reg.MustRegister(g)
 	}
 	gauge("stiebel_outdoor_temperature_celsius", -3.27)
-	gauge("stiebel_boiler_tank_temperature_celsius", 46.8)
-	gauge("stiebel_boiler_tank_comfort_setpoint_celsius", 48)
-	gauge("stiebel_boiler_tank_eco_setpoint_celsius", 47)
+	gauge("stiebel_tank_temperature_celsius", 46.8)
+	gauge("stiebel_tank_comfort_setpoint_celsius", 48)
+	gauge("stiebel_tank_eco_setpoint_celsius", 47)
 	gauge("stiebel_compressor_running", 1)
 	gauge("stiebel_heater_defrost_active", 0)
 	gauge("stiebel_compressor_modulation_percent", 43)
 	gauge("stiebel_heater_last_defrost_duration_seconds", 192)
 	gauge("stiebel_heater_defrosts", 8075)
 	gauge("stiebel_booster_heater_stages", 2)
+
+	ret := prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "stiebel_return_temperature_celsius", Help: "ret"},
+		[]string{"sensor"})
+	ret.WithLabelValues("manager").Set(31.4)
+	ret.WithLabelValues("heat_pump").Set(30.2)
+	reg.MustRegister(ret)
 
 	modes := prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "stiebel_operating_mode", Help: "mode"}, []string{"mode"})
 	modes.WithLabelValues(mode).Set(768)
@@ -53,7 +59,7 @@ func testRegistry(t *testing.T, answered bool, mode string) *prometheus.Registry
 		last := prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "stiebel_exporter_last_response_timestamp_seconds", Help: "last",
 		}, []string{"unit"})
-		last.WithLabelValues("boiler").Set(float64(now.Add(-3 * time.Second).Unix()))
+		last.WithLabelValues("manager").Set(float64(now.Add(-3 * time.Second).Unix()))
 		last.WithLabelValues("heater").Set(float64(now.Add(-2 * time.Minute).Unix()))
 		reg.MustRegister(last)
 	}
@@ -108,7 +114,7 @@ func TestValues(t *testing.T) {
 		"defrosts":         "8.075",
 		"booster":          "2 von 3",
 		"electrical_total": "22,47 MWh",
-		"age_boiler":       "vor 3 s",
+		"age_manager":      "vor 3 s",
 		"age_heater":       "vor 2 min",
 	}
 	got := map[string]value{}
@@ -120,8 +126,8 @@ func TestValues(t *testing.T) {
 			t.Errorf("%s: got %q, want %q", key, got[key].Text, text)
 		}
 	}
-	if got["age_heater"].State != "warn" || got["age_boiler"].State != "on" {
-		t.Errorf("age states: boiler %q, heater %q", got["age_boiler"].State, got["age_heater"].State)
+	if got["age_heater"].State != "warn" || got["age_manager"].State != "on" {
+		t.Errorf("age states: manager %q, heater %q", got["age_manager"].State, got["age_heater"].State)
 	}
 	if got["booster"].State != "heat" {
 		t.Errorf("booster state %q", got["booster"].State)
@@ -212,6 +218,9 @@ func TestValuesEndpoint(t *testing.T) {
 	}
 	if it := v.Items["tank_comfort"]; it.Value == nil || *it.Value != 48 || it.Text != "48,0 °C" {
 		t.Errorf("tank_comfort %+v", it)
+	}
+	if it := v.Items["return"]; it.Value == nil || *it.Value != 31.4 {
+		t.Errorf("return: %+v, want the manager's sensor", it)
 	}
 	if it := v.Items["flow"]; it.Value != nil || it.Text != "–" {
 		t.Errorf("flow without metric: %+v", it)

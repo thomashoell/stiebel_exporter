@@ -24,12 +24,17 @@ const (
 	heat  = "heat"
 	we1   = "1"
 	we2   = "2"
+
+	// sensor of the flow and return temperatures
+	sensorManager  = "manager"
+	sensorHeatPump = "heat_pump"
 )
 
 // gauges holds the metrics with values read from the heat pump.
 type gauges struct {
-	boilerFlowTemperature   prometheus.Gauge
-	boilerReturnTemperature prometheus.Gauge
+	// flowTemperature and returnTemperature have the label sensor: where the value is measured
+	flowTemperature         *prometheus.GaugeVec
+	returnTemperature       *prometheus.GaugeVec
 	outdoorTemperature      prometheus.Gauge
 	tankTemperature         prometheus.Gauge
 	hotGasTemperature       prometheus.Gauge
@@ -39,38 +44,40 @@ type gauges struct {
 	compressorRunning       prometheus.Gauge
 	boosterHeaterStages     prometheus.Gauge
 
-	heatingFlowSetpoint     prometheus.Gauge
-	tankSetpoint            prometheus.Gauge
-	tankComfortSetpoint     prometheus.Gauge
-	tankEcoSetpoint         prometheus.Gauge
-	roomComfortSetpoint     prometheus.Gauge
-	operatingMode           *prometheus.GaugeVec
-	heaterFlowTemperature   prometheus.Gauge
-	heaterReturnTemperature prometheus.Gauge
-	fanSpeed                prometheus.Gauge
-	heatingCycleActive      prometheus.Gauge
-	defrostActive           prometheus.Gauge
-	highPressure            prometheus.Gauge
-	lowPressure             prometheus.Gauge
-	hotWaterCharging        prometheus.Gauge
-	defrosts                prometheus.Gauge
-	lastDefrostDuration     prometheus.Gauge
+	heatingFlowSetpoint prometheus.Gauge
+	tankSetpoint        prometheus.Gauge
+	tankComfortSetpoint prometheus.Gauge
+	tankEcoSetpoint     prometheus.Gauge
+	roomComfortSetpoint prometheus.Gauge
+	operatingMode       *prometheus.GaugeVec
+	fanSpeed            prometheus.Gauge
+	heatingCycleActive  prometheus.Gauge
+	defrostActive       prometheus.Gauge
+	highPressure        prometheus.Gauge
+	lowPressure         prometheus.Gauge
+	hotWaterCharging    prometheus.Gauge
+	defrosts            prometheus.Gauge
+	lastDefrostDuration prometheus.Gauge
 }
 
 func newGauges() *gauges {
 	return &gauges{
-		boilerFlowTemperature: prometheus.NewGauge(prometheus.GaugeOpts{
+		flowTemperature: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Namespace: namespace,
-			Subsystem: "boiler",
 			Name:      "flow_temperature_celsius",
-			Help:      "Flow temperature as reported by the boiler.",
-		}),
-		boilerReturnTemperature: prometheus.NewGauge(prometheus.GaugeOpts{
+			Help: "Flow temperature of the heating water by sensor: manager = heating circuit, sensor of the heat " +
+				"pump manager (WPVORLAUFIST) – the value the heating curve controls against " +
+				"stiebel_heating_flow_setpoint_celsius; heat_pump = sensor inside the heat pump " +
+				"(VORLAUFISTTEMP_WP_IWS), about 0.5 K higher while the compressor runs and several K lower while it " +
+				"stands still (no flow, the sensor cools down).",
+		}, []string{"sensor"}),
+		returnTemperature: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Namespace: namespace,
-			Subsystem: "boiler",
 			Name:      "return_temperature_celsius",
-			Help:      "Return temperature as reported by the boiler.",
-		}),
+			Help: "Return temperature of the heating water by sensor: manager = heating circuit, sensor of the heat " +
+				"pump manager (RUECKLAUFISTTEMP); heat_pump = sensor inside the heat pump (RUECKLAUFISTTEMP_WP_IWS), " +
+				"about 1 K lower while the compressor runs.",
+		}, []string{"sensor"}),
 		outdoorTemperature: prometheus.NewGauge(prometheus.GaugeOpts{
 			Namespace: namespace,
 			Name:      "outdoor_temperature_celsius",
@@ -78,9 +85,8 @@ func newGauges() *gauges {
 		}),
 		tankTemperature: prometheus.NewGauge(prometheus.GaugeOpts{
 			Namespace: namespace,
-			Subsystem: "boiler",
 			Name:      "tank_temperature_celsius",
-			Help:      "Temperature of the water in the tank as reported by the boiler.",
+			Help:      "Temperature of the water in the hot water tank (SPEICHERISTTEMP).",
 		}),
 		hotGasTemperature: prometheus.NewGauge(prometheus.GaugeOpts{
 			Namespace: namespace,
@@ -123,20 +129,17 @@ func newGauges() *gauges {
 		}),
 		tankSetpoint: prometheus.NewGauge(prometheus.GaugeOpts{
 			Namespace: namespace,
-			Subsystem: "boiler",
 			Name:      "tank_setpoint_celsius",
 			Help: "Hot water set point as reported in SPEICHERSOLLTEMP; not the effective one, it keeps the Komfort " +
 				"value in Eco-Betrieb.",
 		}),
 		tankComfortSetpoint: prometheus.NewGauge(prometheus.GaugeOpts{
 			Namespace: namespace,
-			Subsystem: "boiler",
 			Name:      "tank_comfort_setpoint_celsius",
 			Help:      "Hot water set point of Komfortbetrieb (EINSTELL_SPEICHERSOLLTEMP).",
 		}),
 		tankEcoSetpoint: prometheus.NewGauge(prometheus.GaugeOpts{
 			Namespace: namespace,
-			Subsystem: "boiler",
 			Name:      "tank_eco_setpoint_celsius",
 			Help:      "Hot water set point of Eco-Betrieb (EINSTELL_SPEICHERSOLLTEMP2).",
 		}),
@@ -150,18 +153,6 @@ func newGauges() *gauges {
 			Name:      "operating_mode",
 			Help:      "Operating mode selected with the program switch (PROGRAMMSCHALTER); the value is the raw code.",
 		}, []string{"mode"}),
-		heaterFlowTemperature: prometheus.NewGauge(prometheus.GaugeOpts{
-			Namespace: namespace,
-			Subsystem: "heater",
-			Name:      "flow_temperature_celsius",
-			Help:      "Flow temperature measured in the heat pump (VORLAUFISTTEMP_WP_IWS).",
-		}),
-		heaterReturnTemperature: prometheus.NewGauge(prometheus.GaugeOpts{
-			Namespace: namespace,
-			Subsystem: "heater",
-			Name:      "return_temperature_celsius",
-			Help:      "Return temperature measured in the heat pump (RUECKLAUFISTTEMP_WP_IWS).",
-		}),
 		fanSpeed: prometheus.NewGauge(prometheus.GaugeOpts{
 			Namespace: namespace,
 			Subsystem: "heater",
@@ -214,8 +205,8 @@ func newGauges() *gauges {
 
 func (g *gauges) collectors() []prometheus.Collector {
 	return []prometheus.Collector{
-		g.boilerFlowTemperature,
-		g.boilerReturnTemperature,
+		g.flowTemperature,
+		g.returnTemperature,
 		g.outdoorTemperature,
 		g.tankTemperature,
 		g.hotGasTemperature,
@@ -230,8 +221,6 @@ func (g *gauges) collectors() []prometheus.Collector {
 		g.tankEcoSetpoint,
 		g.roomComfortSetpoint,
 		g.operatingMode,
-		g.heaterFlowTemperature,
-		g.heaterReturnTemperature,
 		g.fanSpeed,
 		g.heatingCycleActive,
 		g.defrostActive,
@@ -299,14 +288,15 @@ type unit struct {
 }
 
 func newUnits(g *gauges) []*unit {
-	boiler := newUnit("boiler", stiebel.Kessel)
-	boiler.add(true,
-		indexSetter{0x0016, set(g.boilerReturnTemperature)}, // RUECKLAUFISTTEMP
-		indexSetter{0x01D6, set(g.boilerFlowTemperature)},   // WPVORLAUFIST
-		indexSetter{0x000C, set(g.outdoorTemperature)},      // AUSSENTEMP
-		indexSetter{0x000E, set(g.tankTemperature)},         // SPEICHERISTTEMP
+	// 0x180 ("Kessel" in the Elster table) is the heat pump manager (WPM3); it also answers as 0x480
+	wpm := newUnit("manager", stiebel.Kessel)
+	wpm.add(true,
+		indexSetter{0x0016, set(g.returnTemperature.WithLabelValues(sensorManager))}, // RUECKLAUFISTTEMP
+		indexSetter{0x01D6, set(g.flowTemperature.WithLabelValues(sensorManager))},   // WPVORLAUFIST
+		indexSetter{0x000C, set(g.outdoorTemperature)},                               // AUSSENTEMP
+		indexSetter{0x000E, set(g.tankTemperature)},                                  // SPEICHERISTTEMP
 	)
-	boiler.add(true,
+	wpm.add(true,
 		indexSetter{0x0002, set(g.heatingFlowSetpoint)},         // KESSELSOLLTEMP
 		indexSetter{0x0003, set(g.tankSetpoint)},                // SPEICHERSOLLTEMP
 		indexSetter{0x0013, set(g.tankComfortSetpoint)},         // EINSTELL_SPEICHERSOLLTEMP
@@ -315,9 +305,9 @@ func newUnits(g *gauges) []*unit {
 		indexSetter{0x0112, setOperatingMode(g.operatingMode)},  // PROGRAMMSCHALTER
 		indexSetter{0x01D2, setBit(g.hotWaterCharging, 0x4000)}, // PUMPENSTATUS
 	)
-	boiler.add(true, energyIndexes(0x091A, g.electricalPowerConsumed)...) // EL_AUFNAHMELEISTUNG_*
-	boiler.add(false, energyIndexes(0x0922, g.heatProduced, we2)...)      // WAERMEERTRAG_2WE_* (polled from the heater)
-	boiler.add(true, energyIndexes(0x092A, g.heatProduced, we1)...)       // WAERMEERTRAG_*
+	wpm.add(true, energyIndexes(0x091A, g.electricalPowerConsumed)...) // EL_AUFNAHMELEISTUNG_*
+	wpm.add(false, energyIndexes(0x0922, g.heatProduced, we2)...)      // WAERMEERTRAG_2WE_* (polled from the heater)
+	wpm.add(true, energyIndexes(0x092A, g.heatProduced, we1)...)       // WAERMEERTRAG_*
 
 	heater := newUnit("heater", stiebel.Heizmodul)
 	heater.add(true, energyIndexes(0x0922, g.heatProduced, we2)...) // WAERMEERTRAG_2WE_* (booster heater)
@@ -334,20 +324,20 @@ func newUnits(g *gauges) []*unit {
 		indexSetter{0x0265, set(g.hotGasTemperature)}, // HEISSGAS_TEMP
 	)
 	heater.add(true,
-		indexSetter{0x0822, set(g.heaterFlowTemperature)},         // VORLAUFISTTEMP_WP_IWS
-		indexSetter{0x0823, set(g.heaterReturnTemperature)},       // RUECKLAUFISTTEMP_WP_IWS
-		indexSetter{0x0833, set(g.fanSpeed)},                      // LUEFTERDREHZAHL
-		indexSetter{0x0061, setBit(g.heatingCycleActive, 0x0200)}, // ABTAUUNGAKTIV
-		indexSetter{0x07A6, setDivided(g.highPressure, 10)},       // ANZEIGE_HOCHDRUCK, decoded value is bar * 10
-		indexSetter{0x07A7, setDivided(g.lowPressure, 10)},        // ANZEIGE_NIEDERDRUCK, decoded value is bar * 10
-		indexSetter{0x0806, set(g.defrosts)},                      // STARTS_ABTAUUNG
-		indexSetter{0x0807, set(g.lastDefrostDuration)},           // ZEITDAUER_LETZTE_ABTAUUNG
+		indexSetter{0x0822, set(g.flowTemperature.WithLabelValues(sensorHeatPump))},   // VORLAUFISTTEMP_WP_IWS
+		indexSetter{0x0823, set(g.returnTemperature.WithLabelValues(sensorHeatPump))}, // RUECKLAUFISTTEMP_WP_IWS
+		indexSetter{0x0833, set(g.fanSpeed)},                                          // LUEFTERDREHZAHL
+		indexSetter{0x0061, setBit(g.heatingCycleActive, 0x0200)},                     // ABTAUUNGAKTIV
+		indexSetter{0x07A6, setDivided(g.highPressure, 10)},                           // ANZEIGE_HOCHDRUCK, decoded value is bar * 10
+		indexSetter{0x07A7, setDivided(g.lowPressure, 10)},                            // ANZEIGE_NIEDERDRUCK, decoded value is bar * 10
+		indexSetter{0x0806, set(g.defrosts)},                                          // STARTS_ABTAUUNG
+		indexSetter{0x0807, set(g.lastDefrostDuration)},                               // ZEITDAUER_LETZTE_ABTAUUNG
 	)
 
-	// the manager is not polled, its responses are only logged
-	manager := newUnit("manager", stiebel.Manager)
+	// 0x480 is the second address of the manager; it is not polled for regular metrics, only for test values
+	manager480 := newUnit("0x480", stiebel.Manager)
 
-	return []*unit{boiler, heater, manager}
+	return []*unit{wpm, heater, manager480}
 }
 
 // setBit sets g to 1 if the bit in mask is set in the 16 bit register value, to 0 otherwise.

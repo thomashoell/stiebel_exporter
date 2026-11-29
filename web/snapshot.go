@@ -20,7 +20,7 @@ type snapshot struct {
 	mode   string
 	// energy sums the parts (magnitudes, heat generators) per metric and time frame, key "<metric>/<time_frame>"
 	energy map[string]float64
-	// lastResponse is the time of the last response per unit (boiler, heater, manager)
+	// lastResponse is the time of the last response per unit (manager, heater)
 	lastResponse map[string]time.Time
 }
 
@@ -55,8 +55,12 @@ func collect(g prometheus.Gatherer, now time.Time) (*snapshot, error) {
 				sec, frac := math.Modf(v)
 				s.lastResponse[labels["unit"]] = time.Unix(int64(sec), int64(frac*1e9))
 			default:
-				if len(labels) == 0 {
+				switch {
+				case len(labels) == 0:
 					s.gauges[name] = v
+				case len(labels) == 1 && labels["sensor"] != "":
+					// flow/return temperatures per sensor, key "<metric>/<sensor>"
+					s.gauges[name+"/"+labels["sensor"]] = v
 				}
 			}
 		}
@@ -70,7 +74,7 @@ func (s *snapshot) answered(unit string) bool {
 	return ok
 }
 
-// gauge returns the value of an unlabeled gauge of the unit.
+// gauge returns the value of an unlabeled gauge of the unit, or of one sensor as "<metric>/<sensor>".
 func (s *snapshot) gauge(unit, name string) (float64, bool) {
 	if !s.answered(unit) {
 		return 0, false
@@ -80,7 +84,7 @@ func (s *snapshot) gauge(unit, name string) (float64, bool) {
 }
 
 func (s *snapshot) energyOf(metric, timeFrame string) (float64, bool) {
-	if !s.answered("boiler") {
+	if !s.answered("manager") {
 		return 0, false
 	}
 	v, ok := s.energy[metric+"/"+timeFrame]
@@ -91,9 +95,9 @@ func (s *snapshot) energyOf(metric, timeFrame string) (float64, bool) {
 // In Programmbetrieb the WPM switches by its time program, which isn't visible on the bus – Komfort is shown then.
 func (s *snapshot) tankSetpoint() (float64, bool) {
 	if s.mode == "Eco-Betrieb" {
-		return s.gauge("boiler", "stiebel_boiler_tank_eco_setpoint_celsius")
+		return s.gauge("manager", "stiebel_tank_eco_setpoint_celsius")
 	}
-	return s.gauge("boiler", "stiebel_boiler_tank_comfort_setpoint_celsius")
+	return s.gauge("manager", "stiebel_tank_comfort_setpoint_celsius")
 }
 
 // number formats v with German decimal separator.

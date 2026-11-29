@@ -63,7 +63,7 @@ func parseFlags(args []string, output io.Writer) (config, error) {
 	fs.StringVar(&cfg.setOperatingMode, "set-operating-mode", "",
 		"experimental: set the operating mode once (e.g. Eco-Betrieb), read it back and exit")
 	// the control panel (0x100) writes the operating mode to the manager (candump 2026-11-26)
-	receiver := fs.Uint("write-receiver", uint(stiebel.Manager), "CAN ID the write is sent to (0x480 manager, 0x180 boiler)")
+	receiver := fs.Uint("write-receiver", uint(stiebel.Manager), "CAN ID the write is sent to (0x480 or 0x180, both addresses of the manager)")
 	fs.BoolVar(&cfg.dryRun, "dry-run", false, "with -set-operating-mode: only print the frame, send nothing")
 	fs.BoolVar(&cfg.webWrite, "web-write", false,
 		"experimental: allow changing the operating mode in the web UI (no authentication yet)")
