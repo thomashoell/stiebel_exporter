@@ -374,3 +374,19 @@ First minutes with 2.7.1-snapshot.c3e1d59 (filter for answers addressed to the e
   bivalence settings) and the heat module's registers like the heat module – it looks like an address of the
   WPM3 that passes requests on to the heat pump. Polling 0x514 is therefore redundant; it can be dropped from the
   test units again.
+
+### 2026-11-29: Night 28./29.11. (22:00–07:00, −2.8 … +0.2 °C)
+
+- Compressor on 94 % of the time; 5 defrosts of 4 min each (23:03, 00:46, 02:21, 04:00, 06:14 – every 1.5–2 h); no
+  hot water charge, no booster heater.
+- One stop without defrost, 05:04–05:25: the flow stayed 2.5–3 K above its set point (38–39 °C vs. 35.9 °C) while
+  the modulation went down to 36 %, then the heating cycle ended (BETRIEBS_STATUS 65 → 0, fan in standby). Restart
+  at 05:26 after the return had cooled to 29.8 °C, with 100 % modulation for a few minutes. A regular stop at low
+  load, not a fault; no alert fired.
+- Analysis values while running: motor current 8.9 A on average (up to 10.4 A), EXV 25.5 % on average,
+  superheat set point 6.4 K (up to 7.7), actual superheat 6.4 K on average, bypass valve 13–18 %; inverter
+  ambient 35.5–40.4 °C, compressor 33–50 °C, fan 30–41 °C. During defrosts the actual superheat jumps to −14 … +66 K
+  (control off). 0x033D = actual − set point confirmed over the night (mean deviation 0.18 K, timing).
+- SOFTWARE_NUMMER of the heat module 446 in all 541 minutes; 0xFE1D and 0xFE1E without a single deviation.
+- The motor current only loosely follows the modulation (r = 0.42 while running) – not usable as a simple
+  proxy for the modulation; compare it with the WPM's power counters next.
