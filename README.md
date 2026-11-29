@@ -145,6 +145,11 @@ formatted `text` and an optional `state` (`on`, `off`, `warn`):
 
 The values come from the exporter's own metrics, so the page causes no additional requests on the CAN bus.
 
+A second tab *Analyse* (`/#analyse`) shows the values of the control panel menu *Analyse Wärmepumpe*: opening of
+the expansion valve (EXV), its pilot value and the bypass valve, set point, actual value and control deviation of
+the superheat with the P/I/D factors, motor current and the inverter temperatures. They are no regular metrics
+yet: the page shows them only while the exporter runs with `-test-metrics`.
+
 ### Experimental: changing the operating mode in the web UI
 
 With `-web-write`, the page shows a selection of the operating modes (same list as `-set-operating-mode`). A change

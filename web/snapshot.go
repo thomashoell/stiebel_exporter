@@ -22,6 +22,8 @@ type snapshot struct {
 	energy map[string]float64
 	// lastResponse is the time of the last response per unit (manager, heater)
 	lastResponse map[string]time.Time
+	// test holds the experimental test values (-test-metrics), key "<unit>/<index>"
+	test map[string]float64
 }
 
 func collect(g prometheus.Gatherer, now time.Time) (*snapshot, error) {
@@ -34,6 +36,7 @@ func collect(g prometheus.Gatherer, now time.Time) (*snapshot, error) {
 		gauges:       map[string]float64{},
 		energy:       map[string]float64{},
 		lastResponse: map[string]time.Time{},
+		test:         map[string]float64{},
 	}
 	for _, mf := range mfs {
 		name := mf.GetName()
@@ -51,6 +54,8 @@ func collect(g prometheus.Gatherer, now time.Time) (*snapshot, error) {
 				s.mode = labels["mode"]
 			case "stiebel_electrical_power_consumption_watt_hours", "stiebel_heat_produced_watt_hours":
 				s.energy[name+"/"+labels["time_frame"]] += v
+			case "test_stiebel_register_value":
+				s.test[labels["unit"]+"/"+labels["index"]] = v
 			case "stiebel_exporter_last_response_timestamp_seconds":
 				sec, frac := math.Modf(v)
 				s.lastResponse[labels["unit"]] = time.Unix(int64(sec), int64(frac*1e9))
@@ -125,10 +130,25 @@ func number(v float64, decimals int) string {
 	return sign + b.String()
 }
 
+// testValue returns a test value of the unit divided by divisor (the raw register value is scaled by 10 or 100).
+func (s *snapshot) testValue(unit, index string, divisor float64) (float64, bool) {
+	if !s.answered(unit) {
+		return 0, false
+	}
+	v, ok := s.test[unit+"/"+index]
+	return v / divisor, ok
+}
+
 func celsius(v float64) (string, string) { return number(v, 1) + " °C", "" }
-func bar(v float64) (string, string)     { return number(v, 1) + " bar", "" }
-func percent(v float64) (string, string) { return number(v, 0) + " %", "" }
-func count(v float64) (string, string)   { return number(v, 0), "" }
+func kelvin(v float64) (string, string)  { return number(v, 1) + " K", "" }
+func ampere(v float64) (string, string)  { return number(v, 1) + " A", "" }
+func factor(v float64) (string, string)  { return number(v, 2), "" }
+
+// percent1 formats an opening in percent with one decimal like the control panel.
+func percent1(v float64) (string, string) { return number(v, 1) + " %", "" }
+func bar(v float64) (string, string)      { return number(v, 1) + " bar", "" }
+func percent(v float64) (string, string)  { return number(v, 0) + " %", "" }
+func count(v float64) (string, string)    { return number(v, 0), "" }
 
 func energy(wh float64) (string, string) {
 	if wh >= 1e6 {

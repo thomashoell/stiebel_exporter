@@ -58,6 +58,10 @@ func energyOf(metric, timeFrame string) func(*snapshot) (float64, bool) {
 	return func(s *snapshot) (float64, bool) { return s.energyOf(metric, timeFrame) }
 }
 
+func testValue(unit, index string, divisor float64) func(*snapshot) (float64, bool) {
+	return func(s *snapshot) (float64, bool) { return s.testValue(unit, index, divisor) }
+}
+
 func age(unit string) func(*snapshot) (float64, bool) {
 	return func(s *snapshot) (float64, bool) { return s.age(unit) }
 }
@@ -111,6 +115,31 @@ var sections = []section{
 	{"Verbindung", []item{
 		{"age_manager", "Manager (WPM)", age("manager"), ageText},
 		{"age_heater", "Wärmepumpe", age("heater"), ageText},
+	}},
+}
+
+// analysis are the values of the control panel menu Diagnose › Analyse Wärmepumpe (expansion valve, superheat
+// control, inverter). They are not regular metrics yet: the heat module answers them as test values with
+// -test-metrics (docs/heat-pump-registers.md, 2026-11-28), raw values scaled by 10 or 100.
+var analysis = []section{
+	{"Expansionsventil", []item{
+		{"exv_opening", "Öffnungsgrad EXV", testValue("heater", "0x07CA", 10), percent1},
+		{"exv_pilot", "Vorsteuer-Öffnungsgrad", testValue("heater", "0x07F6", 10), percent1},
+		{"bypass_opening", "Öffnungsgrad Bypassventil", testValue("heater", "0xC2C3", 10), percent1},
+	}},
+	{"Überhitzung", []item{
+		{"superheat_setpoint", "Soll", testValue("heater", "0x07F3", 10), kelvin},
+		{"superheat", "Ist (Verdampfer)", testValue("heater", "0x07F4", 10), kelvin},
+		{"superheat_deviation", "Regelabweichung", testValue("heater", "0x033D", 10), kelvin},
+		{"exv_p", "P-Faktor", testValue("heater", "0x07F7", 100), factor},
+		{"exv_i", "I-Faktor", testValue("heater", "0x07F8", 100), factor},
+		{"exv_d", "D-Faktor", testValue("heater", "0x07F9", 100), factor},
+	}},
+	{"Inverter", []item{
+		{"motor_current", "Strom Motor", testValue("heater", "0x06B4", 10), ampere},
+		{"inverter_ambient", "Umgebungstemperatur", testValue("heater", "0xC1E6", 10), celsius},
+		{"inverter_compressor", "Temperatur Verdichter", testValue("heater", "0xC1E7", 10), celsius},
+		{"inverter_fan", "Temperatur Lüfter", testValue("heater", "0xC2C2", 10), celsius},
 	}},
 }
 
@@ -205,6 +234,9 @@ type pageData struct {
 	Modes []string
 	// ModeSettable is set if the current mode is one of Modes.
 	ModeSettable bool
+	// Analysis holds the cards of the analysis tab; AnalysisAvailable is set if at least one value is known.
+	Analysis          []pageSection
+	AnalysisAvailable bool
 }
 
 // allItems returns the items of the tiles and of all sections.
@@ -213,7 +245,24 @@ func allItems() []item {
 	for _, sec := range sections {
 		items = append(items, sec.items...)
 	}
+	for _, sec := range analysis {
+		items = append(items, sec.items...)
+	}
 	return items
+}
+
+// pageSections evaluates the items of the sections for the page; known reports whether any value is known.
+func pageSections(secs []section, s *snapshot) (pages []pageSection, known bool) {
+	for _, sec := range secs {
+		ps := pageSection{Title: sec.title}
+		for _, it := range sec.items {
+			v := it.evaluate(s)
+			known = known || v.Value != nil
+			ps.Items = append(ps.Items, pageItem{Key: it.key, Label: it.label, Text: v.Text, State: v.State})
+		}
+		pages = append(pages, ps)
+	}
+	return pages, known
 }
 
 // itemByKey returns the item definition with the key.
@@ -250,14 +299,8 @@ func (h *handler) servePage(w http.ResponseWriter, _ *http.Request) {
 		}
 		data.Hero = append(data.Hero, tile)
 	}
-	for _, sec := range sections {
-		ps := pageSection{Title: sec.title}
-		for _, it := range sec.items {
-			v := it.evaluate(s)
-			ps.Items = append(ps.Items, pageItem{Key: it.key, Label: it.label, Text: v.Text, State: v.State})
-		}
-		data.Sections = append(data.Sections, ps)
-	}
+	data.Sections, _ = pageSections(sections, s)
+	data.Analysis, data.AnalysisAvailable = pageSections(analysis, s)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := h.page.Execute(w, data); err != nil {
 		h.logger.Warn("cannot render web UI", "error", err)

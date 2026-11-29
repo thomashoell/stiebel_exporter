@@ -114,3 +114,33 @@ function schedule() {
 }
 document.addEventListener("visibilitychange", schedule);
 timer = setInterval(refresh, refreshMs);
+
+// Tabs (Übersicht / Analyse): the selected tab is kept in the URL fragment (#analyse), so a reload or a bookmark
+// opens it again. Arrow keys move between the tabs (WAI-ARIA tabs pattern).
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+const tabHash = { "tab-overview": "", "tab-analysis": "#analyse" };
+
+function selectTab(tab, focus) {
+  for (const t of tabs) {
+    const selected = t === tab;
+    t.setAttribute("aria-selected", String(selected));
+    t.tabIndex = selected ? 0 : -1;
+    document.getElementById(t.getAttribute("aria-controls")).hidden = !selected;
+  }
+  if (focus) tab.focus();
+  const hash = tabHash[tab.id] ?? "";
+  if (location.hash !== hash) history.replaceState(null, "", hash || location.pathname + location.search);
+}
+
+for (const tab of tabs) {
+  tab.addEventListener("click", () => selectTab(tab, false));
+  tab.addEventListener("keydown", (event) => {
+    const i = tabs.indexOf(tab);
+    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    selectTab(tabs[(next + tabs.length) % tabs.length], true);
+  });
+}
+const initial = tabs.find((t) => tabHash[t.id] && tabHash[t.id] === location.hash);
+if (initial) selectTab(initial, false);
