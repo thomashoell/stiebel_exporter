@@ -129,6 +129,22 @@ pump didn't take it. `-dry-run` only prints the frame. Like the control panel, i
 the mode back from the same address. It can run while the exporter is running. This is a first
 test of write support, see [docs/roadmap.md](docs/roadmap.md) – it changes the same setting as the control panel.
 
+### Frame log for register analysis
+
+```
+stiebel_exporter -log-frames …
+```
+
+logs every frame on the bus (not only the exporter's own) as one line, decoded, at level info:
+
+```
+level=INFO msg=frame frame=500#9200FA01990046 sender=0x500 receiver=0x480 type=response index=0x0199 name=SOFTWARE_NUMMER raw=0x0046 value=70
+```
+
+`value` is decoded with the type from the Elster table (unknown indexes as plain integer) and missing for requests
+and "no value" (0x8000). That's about 10 lines per second, so only switch it on while looking for registers. With
+the journal in Loki: `{unit="stiebel_exporter.service"} |= "msg=frame" | logfmt | index="0x0199"`.
+
 ## Web UI
 
 The exporter serves a small page with the current values at `/` (e.g. `http://daedalus:9000/`):
