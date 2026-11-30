@@ -43,6 +43,11 @@ disable the old `wlp_exporter` service before enabling `stiebel_exporter`.
 | `stiebel_hot_water_charging` | | bit 0x4000 of `PUMPENSTATUS` (0x01D2) |
 | `stiebel_heater_defrosts` | | `STARTS_ABTAUUNG` (0x0806), counted by the heat pump |
 | `stiebel_heater_last_defrost_duration_seconds` | | `ZEITDAUER_LETZTE_ABTAUUNG` (0x0807), unit assumed |
+| `stiebel_compressor_current_amperes` | | 0x06B4: current of the compressor motor (panel: Strom Motor) |
+| `stiebel_expansion_valve_opening_percent` | `value` | `actual`: `EXV_OEFFNUNGSGRAD` (0x07CA), `pilot`: `VORSTEUER_OEFFNUNGSGRAD` (0x07F6) |
+| `stiebel_superheat_kelvin` | `value` | `setpoint`: `SOLLWERT_UEBERHITZUNG` (0x07F3), `actual`: `ISTWERT_UEBERHITZUNG_VERDAMPFER` (0x07F4); meaningless during defrosts |
+| `stiebel_bypass_valve_opening_percent` | | 0xC2C3: bypass valve in the refrigerant circuit |
+| `stiebel_inverter_temperature_celsius` | `sensor` | `compressor_stage` (0xC1E7), `fan_stage` (0xC2C2), `housing` (0xC1E6, air in the inverter housing) |
 | `stiebel_electrical_power_consumption_watt_hours` | `time_frame`, `magnitude`, `component` | `EL_AUFNAHMELEISTUNG_*` (0x091A–0x0921) |
 | `stiebel_heat_produced_watt_hours` | `time_frame`, `magnitude`, `component`, `heat_generator` | `WAERMEERTRAG_*` (0x0922–0x0931) |
 

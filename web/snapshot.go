@@ -63,9 +63,11 @@ func collect(g prometheus.Gatherer, now time.Time) (*snapshot, error) {
 				switch {
 				case len(labels) == 0:
 					s.gauges[name] = v
-				case len(labels) == 1 && labels["sensor"] != "":
-					// flow/return temperatures per sensor, key "<metric>/<sensor>"
-					s.gauges[name+"/"+labels["sensor"]] = v
+				case len(labels) == 1:
+					// one label (sensor, value): key "<metric>/<label value>"
+					for _, lv := range labels {
+						s.gauges[name+"/"+lv] = v
+					}
 				}
 			}
 		}
@@ -79,7 +81,7 @@ func (s *snapshot) answered(unit string) bool {
 	return ok
 }
 
-// gauge returns the value of an unlabeled gauge of the unit, or of one sensor as "<metric>/<sensor>".
+// gauge returns the value of an unlabeled gauge of the unit, or of a gauge with one label as "<metric>/<value>".
 func (s *snapshot) gauge(unit, name string) (float64, bool) {
 	if !s.answered(unit) {
 		return 0, false

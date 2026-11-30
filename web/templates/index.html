@@ -52,10 +52,9 @@
 </div>
 <div id="panel-analysis" role="tabpanel" aria-labelledby="tab-analysis" hidden>
 <p class="note">Werte aus dem Menü <q>Analyse Wärmepumpe</q> des Bedienteils: Expansionsventil, Überhitzungsregelung
-  und Inverter. Noch keine regulären Metriken – der Exporter liest sie als Test-Register.</p>
+  und Inverter. Regelabweichung und Reglerfaktoren sind noch Test-Register (nur mit <code>-test-metrics</code>).</p>
 {{- if not .AnalysisAvailable}}
-<p class="banner" role="status">Keine Analysewerte vorhanden: Der Exporter läuft ohne <code>-test-metrics</code>
-  oder hat sie noch nicht abgefragt (einmal pro <code>-test-interval</code>).</p>
+<p class="banner" role="status">Noch keine Analysewerte: Die Wärmepumpe hat dem Exporter noch nicht geantwortet.</p>
 {{- end}}
 <div class="cards">
 {{- template "sections" .Analysis}}

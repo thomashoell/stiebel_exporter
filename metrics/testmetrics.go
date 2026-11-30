@@ -56,20 +56,12 @@ var testIndexes = []uint16{
 	0x05A0, // "NHZ_ANZAHL_STUFEN", answers 60 = NHZ delay heating (min)
 	0x059F, // "FUSSPUNKT_HEIZKURVE" – the number of stages (3) if the table is shifted by one?
 	0x05A2, // "NHZ_LEISTUNG1"
-	// 2026-11-28: panel menu Diagnose › Analyse Wärmepumpe – the panel (0x100) reads these from 0x514 (candump);
-	// mapped to the panel by value: superheat control of the expansion valve, inverter temperatures, motor current.
-	0x07F3, // SOLLWERT_UEBERHITZUNG (0.1 K, panel "Soll-Überhitzung")
-	0x07F4, // ISTWERT_UEBERHITZUNG_VERDAMPFER (0.1 K, "Ist-Überhitzung-V")
-	0x07F6, // VORSTEUER_OEFFNUNGSGRAD (0.1 %, "Vorsteuer-Öffnungsgrad EXV")
+	// 2026-11-28: panel menu Diagnose › Analyse Wärmepumpe – the panel (0x100) reads these from 0x514 (candump).
+	// Expansion valve, superheat, bypass valve, motor current and inverter temperatures became regular metrics
+	// (2026-11-30); the controller factors stay test values (shown in the web UI's analysis tab).
 	0x07F7, // P_ANTEIL_EXV (0.01, "P-Faktor")
 	0x07F8, // I_ANTEIL_EXV (0.01, "I-Faktor")
 	0x07F9, // D_ANTEIL_EXV (0.01, "D-Faktor")
-	0x07CA, // EXV_OEFFNUNGSGRAD (0.1 %, "Öffnungsgrad EXV")
-	0xC1E6, // 0.1 °C, "Umgebungstemperatur INV"
-	0xC1E7, // 0.1 °C, "Temperatur INV-Verdichter"
-	0xC2C2, // 0.1 °C, "Temperatur INV-Lüfter"
-	0xC2C3, // 0.1 %, "Öffnungsgrad Bypassventil"
-	0x06B4, // "TEST_OBJEKT_115": 0.1 A, "Strom Motor"
 }
 
 // testUnits are the units asked for the test indexes; 0x480 (second address of the manager) is not polled for the

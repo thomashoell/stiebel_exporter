@@ -352,10 +352,16 @@ func TestAnalysis(t *testing.T) {
 	reg := testRegistry(t, true, "Komfortbetrieb")
 	test := prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "test_stiebel_register_value", Help: "test"},
 		[]string{"unit", "index", "name"})
-	test.WithLabelValues("heater", "0x06B4", "TEST_OBJEKT_115").Set(82)
 	test.WithLabelValues("heater", "0x033D", "INTEGRAL_REGELABWEICHUNG").Set(-17)
 	test.WithLabelValues("heater", "0x07F8", "I_ANTEIL_EXV").Set(82)
 	reg.MustRegister(test)
+	current := prometheus.NewGauge(prometheus.GaugeOpts{Name: "stiebel_compressor_current_amperes", Help: "current"})
+	current.Set(8.2)
+	reg.MustRegister(current)
+	inverter := prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "stiebel_inverter_temperature_celsius", Help: "inv"},
+		[]string{"sensor"})
+	inverter.WithLabelValues("housing").Set(38.7)
+	reg.MustRegister(inverter)
 
 	s, err := collect(reg, now)
 	if err != nil {
@@ -367,6 +373,7 @@ func TestAnalysis(t *testing.T) {
 	}
 	for key, want := range map[string]string{
 		"motor_current":       "8,2 A",
+		"inverter_ambient":    "38,7 °C",
 		"superheat_deviation": "-1,7 K",
 		"exv_i":               "0,82",
 		"exv_opening":         "–", // not polled
@@ -383,14 +390,14 @@ func TestAnalysis(t *testing.T) {
 			t.Errorf("page does not contain %q", want)
 		}
 	}
-	if strings.Contains(body, "ohne <code>-test-metrics</code>") {
+	if strings.Contains(body, "hat dem Exporter noch nicht geantwortet") {
 		t.Error("hint about missing analysis values although they are known")
 	}
 }
 
-func TestAnalysisWithoutTestMetrics(t *testing.T) {
+func TestAnalysisWithoutValues(t *testing.T) {
 	srv := testServer(t, testRegistry(t, true, "Komfortbetrieb"))
-	if _, _, body := get(t, srv.URL+"/"); !strings.Contains(body, "ohne <code>-test-metrics</code>") {
+	if _, _, body := get(t, srv.URL+"/"); !strings.Contains(body, "hat dem Exporter noch nicht geantwortet") {
 		t.Error("no hint about missing analysis values")
 	}
 }

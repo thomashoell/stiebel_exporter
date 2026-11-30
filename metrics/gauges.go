@@ -58,6 +58,13 @@ type gauges struct {
 	hotWaterCharging    prometheus.Gauge
 	defrosts            prometheus.Gauge
 	lastDefrostDuration prometheus.Gauge
+
+	// expansion valve, superheat control and inverter (heat pump analysis menu of the panel, docs/heat-pump-registers.md)
+	compressorCurrent   prometheus.Gauge
+	expansionValve      *prometheus.GaugeVec
+	superheat           *prometheus.GaugeVec
+	bypassValve         prometheus.Gauge
+	inverterTemperature *prometheus.GaugeVec
 }
 
 func newGauges() *gauges {
@@ -200,6 +207,35 @@ func newGauges() *gauges {
 			Name:      "last_defrost_duration_seconds",
 			Help:      "Duration of the last defrost (ZEITDAUER_LETZTE_ABTAUUNG); the unit is assumed to be seconds.",
 		}),
+		compressorCurrent: prometheus.NewGauge(prometheus.GaugeOpts{
+			Namespace: namespace,
+			Name:      "compressor_current_amperes",
+			Help:      "Current of the compressor motor, measured by the inverter (0x06B4, panel: Strom Motor).",
+		}),
+		expansionValve: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Namespace: namespace,
+			Name:      "expansion_valve_opening_percent",
+			Help: "Opening of the electronic expansion valve (EXV) by value: actual = EXV_OEFFNUNGSGRAD (0x07CA), " +
+				"pilot = the opening the controller expects for the operating point (VORSTEUER_OEFFNUNGSGRAD, 0x07F6).",
+		}, []string{"value"}),
+		superheat: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Namespace: namespace,
+			Name:      "superheat_kelvin",
+			Help: "Superheat of the refrigerant at the evaporator outlet by value: setpoint = SOLLWERT_UEBERHITZUNG " +
+				"(0x07F3), actual = ISTWERT_UEBERHITZUNG_VERDAMPFER (0x07F4). Meaningless during defrosts.",
+		}, []string{"value"}),
+		bypassValve: prometheus.NewGauge(prometheus.GaugeOpts{
+			Namespace: namespace,
+			Name:      "bypass_valve_opening_percent",
+			Help:      "Opening of the bypass valve in the refrigerant circuit (0xC2C3, panel: Öffnungsgrad Bypassventil).",
+		}),
+		inverterTemperature: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Namespace: namespace,
+			Name:      "inverter_temperature_celsius",
+			Help: "Temperatures in the inverter of the outdoor unit by sensor: compressor_stage = heat sink of the " +
+				"compressor power stage (0xC1E7), fan_stage = power stage of the fan motor (0xC2C2), housing = air " +
+				"inside the inverter housing (0xC1E6), not the outdoor temperature.",
+		}, []string{"sensor"}),
 	}
 }
 
@@ -229,6 +265,11 @@ func (g *gauges) collectors() []prometheus.Collector {
 		g.hotWaterCharging,
 		g.defrosts,
 		g.lastDefrostDuration,
+		g.compressorCurrent,
+		g.expansionValve,
+		g.superheat,
+		g.bypassValve,
+		g.inverterTemperature,
 	}
 }
 
@@ -332,6 +373,18 @@ func newUnits(g *gauges) []*unit {
 		indexSetter{0x07A7, setDivided(g.lowPressure, 10)},                            // ANZEIGE_NIEDERDRUCK, decoded value is bar * 10
 		indexSetter{0x0806, set(g.defrosts)},                                          // STARTS_ABTAUUNG
 		indexSetter{0x0807, set(g.lastDefrostDuration)},                               // ZEITDAUER_LETZTE_ABTAUUNG
+	)
+	// expansion valve, superheat and inverter; the raw values are scaled by 10 (verified against the panel)
+	heater.add(true,
+		indexSetter{0x06B4, setDivided(g.compressorCurrent, 10)},
+		indexSetter{0x07CA, setDivided(g.expansionValve.WithLabelValues("actual"), 10)},
+		indexSetter{0x07F6, setDivided(g.expansionValve.WithLabelValues("pilot"), 10)},
+		indexSetter{0x07F3, setDivided(g.superheat.WithLabelValues("setpoint"), 10)},
+		indexSetter{0x07F4, setDivided(g.superheat.WithLabelValues("actual"), 10)},
+		indexSetter{0xC2C3, setDivided(g.bypassValve, 10)},
+		indexSetter{0xC1E7, setDivided(g.inverterTemperature.WithLabelValues("compressor_stage"), 10)},
+		indexSetter{0xC2C2, setDivided(g.inverterTemperature.WithLabelValues("fan_stage"), 10)},
+		indexSetter{0xC1E6, setDivided(g.inverterTemperature.WithLabelValues("housing"), 10)},
 	)
 
 	// 0x480 is the second address of the manager; it is not polled for regular metrics, only for test values
