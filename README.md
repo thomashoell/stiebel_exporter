@@ -206,7 +206,15 @@ Keycloak is planned, see [docs/roadmap.md](docs/roadmap.md)). Every change is lo
 
 [`dashboards/stiebel-heat-pump.json`](dashboards/stiebel-heat-pump.json) is a ready-made dashboard (labels in
 German) for the metrics of this exporter: outdoor and hot water temperature, compressor, operating mode, defrosts,
-energy consumption, produced heat, coefficient of performance, heating circuit and refrigerant circuit.
+energy consumption, produced heat, coefficient of performance, compressor starts per day and on time, heating circuit
+and hot water.
+
+[`dashboards/stiebel-heat-pump-diagnostics.json`](dashboards/stiebel-heat-pump-diagnostics.json) (uid
+`stiebel-exporter-diagnostics`) shows how the heat pump is controlled: the manager's start/stop integral, heat and
+hot water requests, the state of the heat pump, set points against the flow temperature, modulation and motor
+current, starts per hour, pressures and hot gas, superheat, expansion and bypass valve, inverter temperatures, both
+flow/return sensors and the age of the data. Defrosts, hot water charges and the booster heater are annotations. Both
+dashboards link to each other (the links expect the uids above).
 
 Import it in Grafana under *Dashboards → New → Import* (upload the file or paste its content) and pick your
 Prometheus data source in the *Datenquelle* variable at the top. With provisioning (file provider, Kubernetes
