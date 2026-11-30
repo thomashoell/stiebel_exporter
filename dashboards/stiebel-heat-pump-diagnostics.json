@@ -235,7 +235,7 @@
         "y": 1
       },
       "title": "Anforderungen und Zustand",
-      "description": "Wärmeanforderung und Warmwasser-Anforderung des Managers an das Heizmodul, Zustand der Wärmepumpe (BETRIEBSART_WP) und Verdichter. Werte aus den beobachteten Schreibzugriffen.",
+      "description": "Farbige Balken = aktiv: Wärmeanforderung (rot) und Warmwasser-Anforderung (orange) des Managers, Verdichter läuft (grün), Zustand der Wärmepumpe (blau = Abtauung, grün = läuft, gelb = Start). Leer = aus bzw. nicht angefordert. Anforderungen und Zustand stammen aus beobachteten Schreibzugriffen und erscheinen erst nach dem ersten Schreibzugriff seit dem Start des Exporters. Der Wert steht im Tooltip.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -268,8 +268,12 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "text",
+                "color": "transparent",
                 "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.5
               }
             ]
           }
@@ -310,6 +314,30 @@
                     }
                   }
                 ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "blue",
+                      "value": 0.5
+                    },
+                    {
+                      "color": "green",
+                      "value": 2
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 5
+                    }
+                  ]
+                }
               }
             ]
           },
@@ -338,6 +366,22 @@
                     }
                   }
                 ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.5
+                    }
+                  ]
+                }
               }
             ]
           },
@@ -366,6 +410,46 @@
                     }
                   }
                 ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 0.5
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Warmwasser-Anforderung"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.5
+                    }
+                  ]
+                }
               }
             ]
           }
@@ -375,7 +459,7 @@
         "alignValue": "left",
         "mergeValues": true,
         "rowHeight": 0.8,
-        "showValue": "auto",
+        "showValue": "never",
         "legend": {
           "displayMode": "list",
           "placement": "bottom",
