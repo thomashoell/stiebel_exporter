@@ -431,3 +431,36 @@ Everything the participants exchange besides the exporter (counts per 2 h 15 min
 
 **Open:** what 0x0669, 0x0A36 and 0xFE1B are; check the run-time counters against the panel (Diagnose › Laufzeiten?);
 HILFSKESSELSOLL vs. stiebel_heating_flow_setpoint_celsius (35.9 °C at the same time).
+
+### 2026-11-30: Night 29./30.11. – how the manager switches the compressor
+
+29.11. 14:15 – 30.11. 07:35, outdoor −0.3 … +1.9 °C. At this mild weather the compressor cycles: ~45 min on,
+~40 min off (51 % on time), 10 defrosts, 3 hot water charges (16:38, 23:14, 06:40; 27–37 min, no booster heater –
+always above the −2 °C bivalence point). Values of the frame log per state (2-minute samples, state from 0x07A8
+and the diverter valve 0xFE1D):
+
+- **INTEGRAL_REGELABWEICHUNG_RELATIV (0x0917, manager → heat module) is the start/stop integral:** it falls while
+  the compressor stands and **starts it at about −1000** (−992, −935, −998, …), rises while it runs and **stops it at
+  about +1000** (983, 971, 999, …); it is reset to ~0 at every switch and stays 0 during hot water charges. The
+  integral of the deviation from the flow set point (unit unknown) – the switching logic behind the cycles.
+- **SPEICHERBEDARF (0x005F, manager → heat module) is the heat request, not hot water:** 512 (bit 0x200) whenever the
+  compressor runs, heating or hot water (r = 0.94 with running), 0 while it stands.
+- **LAUFZEIT_VERD_BEI_SPEICHERBEDARF (0x081D, manager → heat module) is the hot water request:** written once as 1
+  about 3 min before every hot water charge (16:35, 23:10, 06:37) and as 0 at its end (17:12, 23:39, 07:04). During
+  the charges the manager also writes BITSCHALTER (0x0073) = 0 every ~10 s.
+- **BETRIEBSART_WP (0x07F2, heat module → manager):** 0 = off, 3 = compressor running (heating *and* hot water),
+  1 = defrost, 6 briefly before a start.
+- **0x0A36 (EINGANG14, heat module → manager every ~2 s)** is a refrigerant temperature: 23–73 (÷10 °C), follows the
+  high pressure (r = 0.97 while running) and the heat pump's flow (0.95); ~51 °C while heating, ~62 °C during hot
+  water. Probably the condensing temperature (the values come in discrete steps; they don't match a plain R410A
+  saturation table).
+- **KUEHLFUNKTION (0x063B, heat module → 0x380)** is 0 while standing and 0–76 while running – looks like the speed
+  demand to an unknown participant 0x380 (the inverter?), which the heat module also asks for 0x063D.
+- **0xFE07 (0x700)**: 0 while standing, ~25 while running, ~28 during defrosts (the water keeps flowing) – flow rate
+  of the heating water stays the best guess. **0xFE1B (manager → 0x700)**: 100 while standing, 0–68 while running,
+  0 during defrosts – exactly inverse to the compressor (r = −0.92); open.
+- HILFSKESSELSOLL (0x01D7) stays 34.0–35.0 °C all night, independent of the state – a set point, not used for the
+  switching above. 0x0669 (1444–8099) and 0x02CA (280–405) still without an interpretation.
+
+Exporter side: SOFTWARE_NUMMER of the heat module 446 in all 1042 minutes, 0xFE1D/0xFE1E without deviation, no
+booster run, so LAUFZEIT_2WE stayed 453, tank max 49.0 °C (no anti-legionella run).
