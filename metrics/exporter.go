@@ -26,10 +26,11 @@ const (
 
 // Exporter requests values from the heat pump and updates the metrics from the responses.
 type Exporter struct {
-	bus    stiebel.Publisher
-	logger *slog.Logger
-	gauges *gauges
-	units  []*unit
+	bus      stiebel.Publisher
+	logger   *slog.Logger
+	gauges   *gauges
+	controls *controls
+	units    []*unit
 	// requestGap and publishBackoff are fields so tests can shorten them
 	requestGap     time.Duration
 	publishBackoff time.Duration
@@ -60,6 +61,7 @@ func New(reg prometheus.Registerer, bus stiebel.Publisher, logger *slog.Logger, 
 		bus:            bus,
 		logger:         logger,
 		gauges:         g,
+		controls:       newControls(),
 		units:          newUnits(g),
 		requestGap:     requestGap,
 		publishBackoff: publishBackoff,
@@ -88,6 +90,7 @@ func New(reg prometheus.Registerer, bus stiebel.Publisher, logger *slog.Logger, 
 	}
 
 	collectors := append(g.collectors(), e.responses, e.lastResponse, e.publishErrors)
+	collectors = append(collectors, e.controls.collectors()...)
 	if e.testInterval > 0 {
 		listenOnly := newTestUnits()
 		e.units = append(e.units, listenOnly...)
@@ -119,6 +122,11 @@ func (e *Exporter) HandleFrame(frm can.Frame) {
 	msg, err := stiebel.ParseMessage(frm.Data[:length])
 	if err != nil {
 		e.logger.Debug("ignoring frame", "frame", stiebel.FormatFrame(frm), "error", err)
+		return
+	}
+	if msg.Type == stiebel.Write {
+		// writes between the manager and the heat module carry the control values (control.go)
+		e.controls.handleWrite(e.logger, uint16(frm.ID), msg) //nolint:gosec // CAN IDs of the heat pump are 11 bit
 		return
 	}
 	if msg.Type != stiebel.Response {
