@@ -119,27 +119,27 @@ var sections = []section{
 }
 
 // analysis are the values of the heat pump analysis menu of the control panel (expansion valve, superheat
-// control, inverter). They are not regular metrics yet: the heat module answers them as test values with
-// -test-metrics (docs/heat-pump-registers.md, 2026-11-28), raw values scaled by 10 or 100.
+// control, inverter): regular metrics, except the control deviation and the controller factors, which are test
+// values (-test-metrics, raw values scaled by 10 or 100; docs/heat-pump-registers.md, 2026-11-28).
 var analysis = []section{
 	{"Expansionsventil", []item{
-		{"exv_opening", "Öffnungsgrad EXV", testValue("heater", "0x07CA", 10), percent1},
-		{"exv_pilot", "Vorsteuer-Öffnungsgrad", testValue("heater", "0x07F6", 10), percent1},
-		{"bypass_opening", "Öffnungsgrad Bypassventil", testValue("heater", "0xC2C3", 10), percent1},
+		{"exv_opening", "Öffnungsgrad EXV", gauge("heater", "stiebel_expansion_valve_opening_percent/actual"), percent1},
+		{"exv_pilot", "Vorsteuer-Öffnungsgrad", gauge("heater", "stiebel_expansion_valve_opening_percent/pilot"), percent1},
+		{"bypass_opening", "Öffnungsgrad Bypassventil", gauge("heater", "stiebel_bypass_valve_opening_percent"), percent1},
 	}},
 	{"Überhitzung", []item{
-		{"superheat_setpoint", "Soll", testValue("heater", "0x07F3", 10), kelvin},
-		{"superheat", "Ist (Verdampfer)", testValue("heater", "0x07F4", 10), kelvin},
+		{"superheat_setpoint", "Soll", gauge("heater", "stiebel_superheat_kelvin/setpoint"), kelvin},
+		{"superheat", "Ist (Verdampfer)", gauge("heater", "stiebel_superheat_kelvin/actual"), kelvin},
 		{"superheat_deviation", "Regelabweichung", testValue("heater", "0x033D", 10), kelvin},
 		{"exv_p", "P-Faktor", testValue("heater", "0x07F7", 100), factor},
 		{"exv_i", "I-Faktor", testValue("heater", "0x07F8", 100), factor},
 		{"exv_d", "D-Faktor", testValue("heater", "0x07F9", 100), factor},
 	}},
 	{"Inverter", []item{
-		{"motor_current", "Strom Motor", testValue("heater", "0x06B4", 10), ampere},
-		{"inverter_compressor", "Endstufe Verdichter", testValue("heater", "0xC1E7", 10), celsius},
-		{"inverter_fan", "Endstufe Lüfter", testValue("heater", "0xC2C2", 10), celsius},
-		{"inverter_ambient", "Inverter innen", testValue("heater", "0xC1E6", 10), celsius},
+		{"motor_current", "Strom Motor", gauge("heater", "stiebel_compressor_current_amperes"), ampere},
+		{"inverter_compressor", "Endstufe Verdichter", gauge("heater", "stiebel_inverter_temperature_celsius/compressor_stage"), celsius},
+		{"inverter_fan", "Endstufe Lüfter", gauge("heater", "stiebel_inverter_temperature_celsius/fan_stage"), celsius},
+		{"inverter_ambient", "Inverter innen", gauge("heater", "stiebel_inverter_temperature_celsius/housing"), celsius},
 	}},
 }
 

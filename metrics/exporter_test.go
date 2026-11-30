@@ -108,6 +108,11 @@ func TestHandleFrame(t *testing.T) {
 		{"operating mode", stiebel.Kessel, 0x0112, 0x0300, "stiebel_operating_mode", `stiebel_operating_mode{mode="Komfortbetrieb"} 768`},
 		{"unknown operating mode", stiebel.Kessel, 0x0112, 0x0900, "stiebel_operating_mode", `stiebel_operating_mode{mode="unknown"} 2304`},
 		{"heater flow temperature", stiebel.Heizmodul, 0x0822, 308, "stiebel_flow_temperature_celsius", `stiebel_flow_temperature_celsius{sensor="heat_pump"} 30.8`},
+		{"compressor current", stiebel.Heizmodul, 0x06B4, 82, "stiebel_compressor_current_amperes", "stiebel_compressor_current_amperes 8.2"},
+		{"expansion valve", stiebel.Heizmodul, 0x07CA, 284, "stiebel_expansion_valve_opening_percent", `stiebel_expansion_valve_opening_percent{value="actual"} 28.4`},
+		{"superheat set point", stiebel.Heizmodul, 0x07F3, 64, "stiebel_superheat_kelvin", `stiebel_superheat_kelvin{value="setpoint"} 6.4`},
+		{"negative superheat", stiebel.Heizmodul, 0x07F4, 0xFF16, "stiebel_superheat_kelvin", `stiebel_superheat_kelvin{value="actual"} -23.4`},
+		{"inverter housing", stiebel.Heizmodul, 0xC1E6, 387, "stiebel_inverter_temperature_celsius", `stiebel_inverter_temperature_celsius{sensor="housing"} 38.7`},
 		{"heater return temperature", stiebel.Heizmodul, 0x0823, 252, "stiebel_return_temperature_celsius", `stiebel_return_temperature_celsius{sensor="heat_pump"} 25.2`},
 		{"fan speed", stiebel.Heizmodul, 0x0833, 76, "stiebel_heater_fan_speed_percent", "stiebel_heater_fan_speed_percent 76"},
 		{"heating cycle", stiebel.Heizmodul, 0x0061, 512, "stiebel_heating_cycle_active", "stiebel_heating_cycle_active 1"},
@@ -241,6 +246,10 @@ func TestPoll(t *testing.T) {
 		want = append(want, request{stiebel.Heizmodul, i})
 	}
 	for _, i := range []uint16{0x063D, 0x07A8, 0x0265, 0x0822, 0x0823, 0x0833, 0x0061, 0x07A6, 0x07A7, 0x0806, 0x0807} {
+		want = append(want, request{stiebel.Heizmodul, i})
+	}
+	// expansion valve, superheat, bypass valve, motor current and inverter (2026-11-30)
+	for _, i := range []uint16{0x06B4, 0x07CA, 0x07F6, 0x07F3, 0x07F4, 0xC2C3, 0xC1E7, 0xC2C2, 0xC1E6} {
 		want = append(want, request{stiebel.Heizmodul, i})
 	}
 
