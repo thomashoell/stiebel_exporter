@@ -52,6 +52,22 @@ What the registers mean on the real device (and why `ISTDREHZAHL_VERDICHTER_*` i
 The heat pump reports energy in parts (Wh and kWh of the day, kWh and MWh of the total). Each part is
 exported in Wh with its `magnitude` (`WH`, `kWH`, `MWH`); the value of a `time_frame` is the sum of its parts.
 
+### Control values (observed writes)
+
+The manager and the heat module tell each other how the heat pump is controlled by *writing* registers. The exporter
+doesn't request these, it takes them from the writes it sees on the bus – so a value has no series until its first
+write after the exporter started, and some are only written when they change:
+
+| Metric | Written by | Elster index | Meaning |
+|---|---|---|---|
+| `stiebel_compressor_switch_integral` | manager → heat module, ~10 s | `INTEGRAL_REGELABWEICHUNG_RELATIV` (0x0917) | falls while the compressor stands, starts it at about −1000; rises while it runs, stops it at about +1000; 0 during hot water charges |
+| `stiebel_heat_request` | manager → heat module, ~10 s | bit 0x200 of `SPEICHERBEDARF` (0x005F) | 1 while heat is requested (heating or hot water) |
+| `stiebel_hot_water_request` | manager → heat module, on change | `LAUFZEIT_VERD_BEI_SPEICHERBEDARF` (0x081D) | 1 while a hot water charge is requested (from ~3 min before it starts) |
+| `stiebel_heat_pump_state` | heat module → manager, on change | `BETRIEBSART_WP` (0x07F2) | 0 off, 1 defrost, 3 compressor running, 6 briefly before a start |
+| `stiebel_heat_pump_flow_setpoint_celsius` | manager → heat module, ~10 s | `HILFSKESSELSOLL` (0x01D7) | flow set point sent to the heat pump |
+
+`stiebel_control_last_write_timestamp_seconds{value}` tells how fresh each of them is.
+
 The exporter itself exposes `stiebel_exporter_build_info`, `stiebel_exporter_responses_total{unit}`,
 `stiebel_exporter_last_response_timestamp_seconds{unit}` (alert on stale data with this),
 `stiebel_exporter_publish_errors_total` and the Go/process metrics.
