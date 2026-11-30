@@ -667,7 +667,7 @@
             "max"
           ],
           "displayMode": "table",
-          "placement": "bottom",
+          "placement": "right",
           "showLegend": true
         },
         "tooltip": {
@@ -1224,7 +1224,7 @@
         ]
       },
       "gridPos": {
-        "h": 8,
+        "h": 11,
         "w": 12,
         "x": 0,
         "y": 27
@@ -1388,7 +1388,7 @@
         ]
       },
       "gridPos": {
-        "h": 8,
+        "h": 11,
         "w": 12,
         "x": 12,
         "y": 27
@@ -1555,10 +1555,10 @@
         ]
       },
       "gridPos": {
-        "h": 8,
+        "h": 11,
         "w": 12,
         "x": 0,
-        "y": 35
+        "y": 38
       },
       "id": 13,
       "type": "timeseries",
@@ -1765,10 +1765,10 @@
         ]
       },
       "gridPos": {
-        "h": 8,
+        "h": 11,
         "w": 12,
         "x": 12,
-        "y": 35
+        "y": 38
       },
       "id": 14,
       "type": "timeseries",
@@ -1843,7 +1843,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 43
+        "y": 49
       },
       "id": 15,
       "panels": [],
@@ -1991,10 +1991,10 @@
         ]
       },
       "gridPos": {
-        "h": 8,
+        "h": 11,
         "w": 12,
         "x": 0,
-        "y": 44
+        "y": 50
       },
       "id": 16,
       "type": "timeseries",
@@ -2068,7 +2068,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Vorlauf minus Rücklauf, je Fühlerpaar.",
+      "description": "Temperaturspreizung: Vorlauf minus Rücklauf, je Fühlerpaar (Manager = Heizkreis, Wärmepumpe).",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -2164,14 +2164,14 @@
         ]
       },
       "gridPos": {
-        "h": 8,
+        "h": 11,
         "w": 12,
         "x": 12,
-        "y": 44
+        "y": 50
       },
       "id": 17,
       "type": "timeseries",
-      "title": "Spreizung",
+      "title": "Spreizung (Vorlauf − Rücklauf)",
       "targets": [
         {
           "datasource": {
@@ -2220,7 +2220,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 52
+        "y": 61
       },
       "id": 18,
       "panels": [],
@@ -2235,10 +2235,10 @@
       "type": "bargauge",
       "id": 19,
       "gridPos": {
-        "h": 8,
+        "h": 11,
         "w": 12,
         "x": 0,
-        "y": 53
+        "y": 62
       },
       "title": "Alter der Daten",
       "description": "Sekunden seit der letzten Antwort je Gerät und seit dem letzten beobachteten Schreibzugriff je Steuerwert. Werte, die nur bei Änderung geschrieben werden (Warmwasser-Anforderung, Zustand), sind naturgemäß älter.",
@@ -2372,10 +2372,10 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 8,
+        "h": 11,
         "w": 12,
         "x": 12,
-        "y": 53
+        "y": 62
       },
       "id": 20,
       "type": "timeseries",
