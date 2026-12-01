@@ -464,3 +464,29 @@ and the diverter valve 0xFE1D):
 
 Exporter side: SOFTWARE_NUMMER of the heat module 446 in all 1042 minutes, 0xFE1D/0xFE1E without deviation, no
 booster run, so LAUFZEIT_2WE stayed 453, tank max 49.0 °C (no anti-legionella run).
+
+### 2026-12-01: Day 30.11./1.12. – set point, hot water priority, 0x0669, circulation pump
+
+30.11. 09:40 – 1.12. 09:45, outdoor +0.5 … +4.7 °C, 17 heating cycles (20–76 min, on 59 %), 11 defrosts, 3 hot water
+charges (16:16 62 min, 23:12 29 min, 05:58 27 min), no booster heater, tank ≤ 49.0 °C.
+
+- **HILFSKESSELSOLL (0x01D7) is the heating curve set point:** equal to KESSELSOLLTEMP (0x0002) in 93 % of the minutes,
+  otherwise ±0.1 K (timing), and it keeps the heating value during hot water charges. So
+  `stiebel_heat_pump_flow_setpoint_celsius` duplicates `stiebel_heating_flow_setpoint_celsius` (the 34.5 vs. 35.9 °C
+  of 2026-11-29 were from different moments).
+- **Hot water has priority and interrupts heating:** when the hot water request (0x081D) is set, a running heating
+  cycle stops at once with the integral half way (553, 608), the compressor restarts ~3 min later for the charge
+  (integral held at 0). After the charge the next heating cycle starts after ~40 min with the integral still at about
+  0 (−19, −12, 0) – not via the −1000 threshold – and then runs long (60–75 min) until +1000. Two heating cycles also
+  ended with the integral at ~0 without hot water (10:45, 15:41): there is another stop criterion besides +1000.
+- **0x0669 (polled by the manager every ~10 s) = modulation × 100:** r = 0.98 with SOLLDREHZAHL_VERDICHTER_2 while
+  running, 2353 / 2921 / 3895 / 5030 / 5876 / 6619 at 20 / 30 / 40 / 50 / 60 / 70 % (slope 102 per %); it keeps its
+  last value while the compressor stands. Either the modulation in 0.01 % or a speed in rpm (100 % ≈ 10 000 rpm).
+- **0xFE1B is most likely the PWM signal of the circulation pump, 0xFE07 its flow:** they move exactly against each
+  other (r = −0.93): 0xFE1B 100 while standing (pump off) and 0–68 while running, 0xFE07 0 while standing and ~25 while
+  running. High-efficiency pumps with a heating PWM profile run faster the *lower* the PWM duty cycle and stop at ~100 %.
+- **0x514 forwards requests via 0x480:** since the analysis indexes left the test indexes (3.6), the frames
+  `0x480 → 0x500 read 0x06B4/0x07CA/0x07F3/…` are gone – they were the exporter's test requests to 0x514, passed on
+  by the manager. 0x514 is a gateway address of the WPM3.
+- 0x0A36 follows the inverter compressor stage temperature (0.95), the hot gas (0.93) and the high pressure (0.89);
+  0x02CA still without a clear relation.
