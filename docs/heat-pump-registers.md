@@ -477,8 +477,8 @@ charges (16:16 62 min, 23:12 29 min, 05:58 27 min), no booster heater, tank ≤ 
 - **Hot water has priority and interrupts heating:** when the hot water request (0x081D) is set, a running heating
   cycle stops at once with the integral half way (553, 608), the compressor restarts ~3 min later for the charge
   (integral held at 0). After the charge the next heating cycle starts after ~40 min with the integral still at about
-  0 (−19, −12, 0) – not via the −1000 threshold – and then runs long (60–75 min) until +1000. Two heating cycles also
-  ended with the integral at ~0 without hot water (10:45, 15:41): there is another stop criterion besides +1000.
+  0 (−19, −12, 0) – not via the −1000 threshold – and then runs long (60–75 min) until +1000. (Stops at ~0 without hot
+  water were a sampling artifact, see 2026-12-02.)
 - **0x0669 (polled by the manager every ~10 s) = modulation × 100:** r = 0.98 with SOLLDREHZAHL_VERDICHTER_2 while
   running, 2353 / 2921 / 3895 / 5030 / 5876 / 6619 at 20 / 30 / 40 / 50 / 60 / 70 % (slope 102 per %); it keeps its
   last value while the compressor stands. Either the modulation in 0.01 % or a speed in rpm (100 % ≈ 10 000 rpm).
@@ -490,3 +490,24 @@ charges (16:16 62 min, 23:12 29 min, 05:58 27 min), no booster heater, tank ≤ 
   by the manager. 0x514 is a gateway address of the WPM3.
 - 0x0A36 follows the inverter compressor stage temperature (0.95), the hot gas (0.93) and the high pressure (0.89);
   0x02CA still without a clear relation.
+
+### 2026-12-02: Day 1./2.12. – start/stop integral at 15 s resolution (correction)
+
+1.12. 09:45 – 2.12. 09:55, outdoor −0.9 … +3.6 °C, 18 heating cycles (7–105 min, avg 47, on 59 %), 13 defrosts, 3 hot
+water charges (14:25 49 min with tank 41.1 → 48.7 °C, 22:48 31 min, 05:53 26 min), no booster heater, tank 40.5–49.0 °C.
+Compressor current avg 9.3 A while running (max 13.2), modulation up to 97 %, superheat 1.5–59.6 K (avg 6.3), high
+pressure 19.3–36.9 bar, no scrape gaps.
+
+Rechecked all heat request edges since 2026-11-30 08:45 UTC with `step=15s` instead of minute samples:
+
+- **Heating starts always come at the −1000 threshold:** every start that does not follow a hot water charge has the
+  integral at −980 … −996 in the last sample before the start; `stiebel_heating_cycle_active` follows 15–30 s later.
+  The "start integral ≈ 0" values of the minute data were the value right after the reset (sampling artifact).
+- **Heating stops always come at the +1000 threshold:** every stop without hot water has max(integral, 5 min) of
+  +970 … +998. The stops "at ~0" (incl. 10:45 and 15:41 on 30.11. claimed above) are the ends of hot water charges:
+  the heat request is active again during the charge and drops when the charge ends, with the flow ~20 K above the
+  heating set point and the integral held at 0. There is **no** additional stop criterion – the entry of 2026-12-01 is
+  wrong on this point.
+- **Exceptions are tied to hot water only:** a hot water request interrupts a running cycle with the integral mid-way
+  (553, 608, −176, −112 – positive or negative), and the first heating start ~40 min after a charge comes with the
+  integral at 0 (min over 5 min = 0), i.e. without the −1000 threshold.
