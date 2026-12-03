@@ -2,7 +2,7 @@ module github.com/thomashoell/stiebel_exporter
 
 go 1.26.0
 
-toolchain go1.26.11
+toolchain go1.27.4
 
 require (
 	github.com/brutella/can v0.0.2
