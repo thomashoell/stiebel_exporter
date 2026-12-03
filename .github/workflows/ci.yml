@@ -35,7 +35,7 @@ jobs:
         with:
           go-version-file: go.mod
 
-      # single source of truth for the linter versions: .pre-commit-config.yaml (updated by Dependabot)
+      # single source of truth for the linter versions: .pre-commit-config.yaml (updated by Renovate)
       - name: Read linter versions from .pre-commit-config.yaml
         id: versions
         run: |
@@ -144,10 +144,10 @@ jobs:
           python3 .github/scripts/coverage-report.py current/coverage.out base/coverage.out > coverage-report.md
           cat coverage-report.md >> "$GITHUB_STEP_SUMMARY"
 
-      # one comment per PR, updated on every push; not possible for PRs from forks or Dependabot
+      # one comment per PR, updated on every push; not possible for PRs from forks
       # (read-only token), the report is in the job summary then
       - name: Comment on pull request
-        if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+        if: github.event.pull_request.head.repo.full_name == github.repository
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}

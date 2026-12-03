@@ -1,0 +1,41 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "stiebel_exporter: Go modules, GitHub Actions, pre-commit hooks. PR titles decide the release: build(deps) → patch release (code that runs on daedalus), ci(deps) → none.",
+  "extends": [
+    "github>dreitier/shared-ci-components//renovate/default",
+    "github>dreitier/shared-ci-components//renovate/ci-tooling",
+    "github>dreitier/shared-ci-components//renovate/automerge-patch"
+  ],
+  "postUpdateOptions": [
+    "gomodTidy"
+  ],
+  "packageRules": [
+    {
+      "description": "Go modules end up in the binary → build(deps): patch release",
+      "matchManagers": [
+        "gomod"
+      ],
+      "semanticCommitType": "build"
+    },
+    {
+      "description": "client_golang and its Prometheus dependencies are usually updated together",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchPackageNames": [
+        "github.com/prometheus/**"
+      ],
+      "groupName": "Prometheus"
+    },
+    {
+      "description": "The amd64 image of scorecard-action v2.6.0 is missing on ghcr.io (2026-11-24): skip that version, remove once a fixed release exists",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "ossf/scorecard-action"
+      ],
+      "allowedVersions": "!/^v?2\\.6\\.0$/"
+    }
+  ]
+}
