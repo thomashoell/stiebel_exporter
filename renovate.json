@@ -36,6 +36,13 @@
         "ossf/scorecard-action"
       ],
       "allowedVersions": "!/^v?2\\.6\\.0$/"
+    },
+    {
+      "description": "Go (go and toolchain directive in go.mod): up to 1.27 – raise the limit by hand for the next Go minor",
+      "matchDatasources": [
+        "golang-version"
+      ],
+      "allowedVersions": "<1.28"
     }
   ]
 }
