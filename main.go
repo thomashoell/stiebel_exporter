@@ -47,6 +47,7 @@ type config struct {
 	writeReceiver    uint16
 	dryRun           bool
 	webWrite         bool
+	clockSync        bool
 	logFrames        bool
 	// managerLocation is the time zone of the manager's clock
 	managerLocation *time.Location
@@ -75,6 +76,8 @@ func parseFlags(args []string, output io.Writer) (config, error) {
 		"experimental: allow changing the operating mode and setting the manager's clock in the web UI "+
 			"(no authentication yet)")
 
+	fs.BoolVar(&cfg.clockSync, "clock-sync", false,
+		"set the manager's clock to the system clock whenever it is off by more than a minute")
 	timezone := fs.String("manager-timezone", "Local",
 		"time zone of the manager's clock (IANA name, e.g. Europe/Berlin), for stiebel_manager_clock_offset_seconds "+
 			"and setting the clock; Local is the time zone of this host")
@@ -182,9 +185,22 @@ func serve(ctx context.Context, cfg config, logger *slog.Logger, bus *can.Bus, l
 
 	var setter web.ModeSetter
 	var clock web.ClockSetter
+	var syncer *clockSyncer
+	if cfg.webWrite || cfg.clockSync {
+		syncer = newClockSyncer(ctx, bus, cfg.writeReceiver, cfg.managerLocation, exporter.ManagerClockOffset, logger)
+	}
+	if cfg.clockSync {
+		watcher := newClockWatcher(syncer.SyncClock, func() (time.Duration, time.Time, bool) {
+			offset, ok := exporter.ManagerClockOffset()
+			return offset, exporter.ManagerClockUpdated(), ok
+		}, logger)
+		go watcher.run(ctx, clockSyncCheck)
+		logger.Info("keeping the manager's clock in sync (-clock-sync)", "threshold", clockSyncThreshold.String(),
+			"receiver", fmt.Sprintf("0x%03X", cfg.writeReceiver), "timezone", cfg.managerLocation.String())
+	}
 	if cfg.webWrite {
 		setter = newModeWriter(bus, cfg.writeReceiver, 3*time.Second, 3*time.Second, logger)
-		clock = newClockSyncer(ctx, bus, cfg.writeReceiver, cfg.managerLocation, exporter.ManagerClockOffset, logger)
+		clock = syncer
 		logger.Warn("the web UI can change the operating mode and set the manager's clock, without authentication",
 			"receiver", fmt.Sprintf("0x%03X", cfg.writeReceiver))
 	}
