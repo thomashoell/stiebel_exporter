@@ -28,6 +28,14 @@
   <span id="mode-status" class="mode-status" role="status"></span>
 </form>
 {{- end}}
+{{- if .ClockSettable}}
+<form id="clock-form" class="mode-form">
+  <span class="label">Uhr des Managers:
+    <strong data-key="clock_offset"><span data-value>{{.ClockOffset}}</span></strong></span>
+  <button type="submit">Mit Systemuhr synchronisieren</button>
+  <span id="clock-status" class="mode-status" role="status"></span>
+</form>
+{{- end}}
 <p id="offline" class="banner" role="status" hidden>Keine Verbindung zum Exporter – die Werte sind nicht aktuell.</p>
 <main>
 <div class="tabs" role="tablist" aria-label="Ansicht">

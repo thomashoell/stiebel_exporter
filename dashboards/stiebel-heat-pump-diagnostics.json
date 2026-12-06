@@ -1178,12 +1178,128 @@
       ]
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Geschätzte elektrische Leistung des Verdichters: 3,2 W × Motorstrom [A] × Modulation [%]. Der Faktor stammt aus dem Vergleich mit den Tageszählern des Wärmepumpenmanagers (1.–5.12.2026, ±3 %). Nicht enthalten ist die Grundlast von etwa 22 W; der Heizstab wird nicht erfasst.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": 120000,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "watt",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Leistung"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 26
+      },
+      "id": 21,
+      "type": "timeseries",
+      "title": "Elektrische Leistung (geschätzt)",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "3.2 * stiebel_compressor_current_amperes * on (instance) stiebel_compressor_modulation_percent",
+          "legendFormat": "Leistung",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "min",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 26
+        "y": 34
       },
       "id": 10,
       "panels": [],
@@ -1311,7 +1427,7 @@
         "h": 11,
         "w": 12,
         "x": 0,
-        "y": 27
+        "y": 35
       },
       "id": 11,
       "type": "timeseries",
@@ -1475,7 +1591,7 @@
         "h": 11,
         "w": 12,
         "x": 12,
-        "y": 27
+        "y": 35
       },
       "id": 12,
       "type": "timeseries",
@@ -1642,7 +1758,7 @@
         "h": 11,
         "w": 12,
         "x": 0,
-        "y": 38
+        "y": 46
       },
       "id": 13,
       "type": "timeseries",
@@ -1852,7 +1968,7 @@
         "h": 11,
         "w": 12,
         "x": 12,
-        "y": 38
+        "y": 46
       },
       "id": 14,
       "type": "timeseries",
@@ -1927,7 +2043,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 49
+        "y": 57
       },
       "id": 15,
       "panels": [],
@@ -2078,7 +2194,7 @@
         "h": 11,
         "w": 12,
         "x": 0,
-        "y": 50
+        "y": 58
       },
       "id": 16,
       "type": "timeseries",
@@ -2251,7 +2367,7 @@
         "h": 11,
         "w": 12,
         "x": 12,
-        "y": 50
+        "y": 58
       },
       "id": 17,
       "type": "timeseries",
@@ -2304,7 +2420,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 61
+        "y": 69
       },
       "id": 18,
       "panels": [],
@@ -2322,7 +2438,7 @@
         "h": 11,
         "w": 12,
         "x": 0,
-        "y": 62
+        "y": 70
       },
       "title": "Alter der Daten",
       "description": "Sekunden seit der letzten Antwort je Gerät und seit dem letzten beobachteten Schreibzugriff je Steuerwert. Werte, die nur bei Änderung geschrieben werden (Warmwasser-Anforderung, Zustand), sind naturgemäß älter.",
@@ -2459,7 +2575,7 @@
         "h": 11,
         "w": 12,
         "x": 12,
-        "y": 62
+        "y": 70
       },
       "id": 20,
       "type": "timeseries",

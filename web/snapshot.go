@@ -219,6 +219,31 @@ func (s *snapshot) age(unit string) (float64, bool) {
 	return s.now.Sub(t).Seconds(), true
 }
 
+// clockOffset formats the offset of the manager's clock (manager minus system clock); a minute or more is a
+// warning.
+func clockOffset(seconds float64) (string, string) {
+	s := int(math.Round(math.Abs(seconds)))
+	if s < 2 {
+		return "genau", "on"
+	}
+	direction := "vor"
+	if seconds < 0 {
+		direction = "nach"
+	}
+	state := "on"
+	if s >= 60 {
+		state = "warn"
+	}
+	switch {
+	case s < 60:
+		return fmt.Sprintf("%d s %s", s, direction), state
+	case s < 3600:
+		return fmt.Sprintf("%d min %d s %s", s/60, s%60, direction), state
+	default:
+		return fmt.Sprintf("%d h %d min %s", s/3600, s%3600/60, direction), state
+	}
+}
+
 func ageText(seconds float64) (string, string) {
 	state := "on"
 	if seconds > staleAfter.Seconds() {

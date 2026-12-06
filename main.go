@@ -16,6 +16,7 @@ import (
 	"runtime"
 	"syscall"
 	"time"
+	_ "time/tzdata" // -manager-timezone must work on hosts without a time zone database
 
 	"github.com/brutella/can"
 	"github.com/prometheus/client_golang/prometheus"
@@ -47,6 +48,8 @@ type config struct {
 	dryRun           bool
 	webWrite         bool
 	logFrames        bool
+	// managerLocation is the time zone of the manager's clock
+	managerLocation *time.Location
 }
 
 func parseFlags(args []string, output io.Writer) (config, error) {
@@ -69,7 +72,12 @@ func parseFlags(args []string, output io.Writer) (config, error) {
 	fs.BoolVar(&cfg.logFrames, "log-frames", false,
 		"log every CAN frame decoded (sender, receiver, type, index, value) for register analysis; ~10 lines/s")
 	fs.BoolVar(&cfg.webWrite, "web-write", false,
-		"experimental: allow changing the operating mode in the web UI (no authentication yet)")
+		"experimental: allow changing the operating mode and setting the manager's clock in the web UI "+
+			"(no authentication yet)")
+
+	timezone := fs.String("manager-timezone", "Local",
+		"time zone of the manager's clock (IANA name, e.g. Europe/Berlin), for stiebel_manager_clock_offset_seconds "+
+			"and setting the clock; Local is the time zone of this host")
 
 	if err := fs.Parse(args); err != nil {
 		return cfg, err
@@ -87,6 +95,11 @@ func parseFlags(args []string, output io.Writer) (config, error) {
 		return cfg, fmt.Errorf("write receiver must be 0x180 or 0x480, got 0x%X", *receiver)
 	}
 	cfg.writeReceiver = uint16(*receiver)
+	loc, err := time.LoadLocation(*timezone)
+	if err != nil || *timezone == "" {
+		return cfg, fmt.Errorf("manager time zone %q is not a known time zone", *timezone)
+	}
+	cfg.managerLocation = loc
 	return cfg, nil
 }
 
@@ -149,7 +162,7 @@ func serve(ctx context.Context, cfg config, logger *slog.Logger, bus *can.Bus, l
 		buildInfo(),
 	)
 
-	var opts []metrics.Option
+	opts := []metrics.Option{metrics.WithManagerLocation(cfg.managerLocation)}
 	if cfg.testMetrics {
 		opts = append(opts, metrics.WithTestMetrics(cfg.testInterval))
 		logger.Info("experimental test metrics enabled", "interval", cfg.testInterval)
@@ -164,22 +177,25 @@ func serve(ctx context.Context, cfg config, logger *slog.Logger, bus *can.Bus, l
 		logger.Info("logging every CAN frame (-log-frames)")
 	}
 
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
 	var setter web.ModeSetter
+	var clock web.ClockSetter
 	if cfg.webWrite {
 		setter = newModeWriter(bus, cfg.writeReceiver, 3*time.Second, 3*time.Second, logger)
-		logger.Warn("the web UI can change the operating mode, without authentication",
+		clock = newClockSyncer(ctx, bus, cfg.writeReceiver, cfg.managerLocation, exporter.ManagerClockOffset, logger)
+		logger.Warn("the web UI can change the operating mode and set the manager's clock, without authentication",
 			"receiver", fmt.Sprintf("0x%03X", cfg.writeReceiver))
 	}
 
 	srv := &http.Server{
-		Handler:           newHandler(reg, logger, setter),
+		Handler:           newHandler(reg, logger, setter, clock),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,
 	}
 
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
 	errs := make(chan error, 2)
 
 	go func() {
@@ -220,12 +236,13 @@ func serve(ctx context.Context, cfg config, logger *slog.Logger, bus *can.Bus, l
 	return errors.Join(err, srv.Shutdown(shutdownCtx), bus.Disconnect())
 }
 
-func newHandler(reg *prometheus.Registry, logger *slog.Logger, setter web.ModeSetter) http.Handler {
+func newHandler(reg *prometheus.Registry, logger *slog.Logger, setter web.ModeSetter, clock web.ClockSetter,
+) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{
 		ErrorHandling: promhttp.HTTPErrorOnError,
 	}))
-	web.Register(mux, reg, web.Info{Version: gitTag, Commit: gitCommit}, logger, setter)
+	web.Register(mux, reg, web.Info{Version: gitTag, Commit: gitCommit}, logger, setter, clock)
 	return mux
 }
 
