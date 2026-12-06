@@ -12,4 +12,4 @@ permissions:
 
 jobs:
   pr-title:
-    uses: dreitier/shared-ci-components/.github/workflows/conventional-pr-title.yml@63f125de60784d11b85513fe89103bfc48f7f1c0 # v1.4.1
+    uses: dreitier/shared-ci-components/.github/workflows/conventional-pr-title.yml@6f67ee127bb4c7bc5bf428b749f38903a9b0f7e5 # v1.5.1
