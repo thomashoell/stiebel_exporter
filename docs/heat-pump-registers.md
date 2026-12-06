@@ -576,3 +576,18 @@ Date test on the same day: `cansend can0 680#9000FA01220500` (TAG = 5 instead of
   manager broadcast the full block with TAG = 6 0.7 s later. Offset afterwards −0.8 s, then −0.3 s.
 - The day and total counters for electricity and heat did not change through either date change (no reset, no
   carry-over). MONAT and JAHR were not written, they take the same path.
+
+### 2026-12-06: Unknown registers against the known metrics (24 h, 1 min means)
+
+Frame log (Loki) correlated with the Prometheus metrics, 5.12. 10:40 – 6.12. 10:40, by state (heating, hot water,
+defrost, standstill).
+
+| Index | Elster name | Path | Result |
+|---|---|---|---|
+| 0x02CA | MATERIALNUMMER_HIGH | manager → heat module, ~10 s | **return temperature of the manager × 10**: r = 0.999, mean difference 0.00 K, mean absolute 0.09 K in every state. The manager passes its return sensor on. |
+| 0xFDF5 | ANTILEGIONELLEN_ZEITPUNKT | 0x700 → manager | **flow temperature of the manager × 10**: r = 0.990, median difference 0.0 K in every state |
+| 0xFDF3 | STATUS_MULTIFUNKTIONSAUSGANG | 0x700 → manager | a second flow temperature: r = 0.982 with the manager's flow, 0.3 K below 0xFDF5 while running and 0.9 K below at standstill – a neighboring sensor (e.g. behind the booster heater / buffer), not the heat pump's own flow (differs by up to 20 K) |
+| 0xFDF4 | MODE_MULTIFUNKTIONSAUSGANG | 0x700 → manager | a temperature, 27.5–45.1 °C, **still open**: 1.8 K below the heat pump's return while heating (r = 0.87), 42 °C median during hot water charges (3 K below the tank), 30 °C at standstill |
+| 0x068D | TEST_OBJEKT_76 | heat module → manager, on change | **electrical power in 0.1 kW**: r = 0.98 with 3.2 W × current × modulation, slope 0.996, offset +0.07 kW (the fan); 0 at standstill, up to 3.3 kW |
+| 0x063B | KUEHLFUNKTION | heat module → 0x380, on change | **compressor modulation in %**: slope 0.97, offset 0.06 against `stiebel_compressor_modulation_percent` while running (46/45, 65/65, 77/76) |
+| 0xFE09 | – | 0x700 → manager | **not a room temperature**: 20.0–20.1 at standstill, 21.6–21.8 while the heat pump runs, and it jumps between the two within 1–3 min of a start or stop. Fits a **system pressure in 0.01 bar** (2.00 bar, +0.17 bar with the circulation pump running) – to be checked against the pressure shown at the control panel or a manometer |
