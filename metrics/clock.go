@@ -47,3 +47,9 @@ func (c *managerClock) handleWrite(sender uint16, msg stiebel.Message) {
 func (e *Exporter) ManagerClockOffset() (time.Duration, bool) {
 	return e.clock.tracker.Offset()
 }
+
+// ManagerClockUpdated returns when the offset of the manager's clock was last derived from its broadcasts; zero
+// as long as it is unknown.
+func (e *Exporter) ManagerClockUpdated() time.Time {
+	return e.clock.tracker.Updated()
+}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -124,5 +125,92 @@ func TestSyncClockAlreadyScheduled(t *testing.T) {
 	s.busy <- struct{}{}
 	if _, err := s.SyncClock(); err == nil {
 		t.Error("no error while a synchronization is scheduled")
+	}
+}
+
+func TestClockWatcher(t *testing.T) {
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	offset, age, known := 30*time.Second, time.Duration(0), true
+	var synced []time.Time
+	var syncErr error
+	w := newClockWatcher(func() (time.Time, error) {
+		if syncErr != nil {
+			return time.Time{}, syncErr
+		}
+		synced = append(synced, now)
+		return now, nil
+	}, func() (time.Duration, time.Time, bool) { return offset, now.Add(-age), known }, discard)
+	w.now = func() time.Time { return now }
+	// step lets d pass in checks every 30 s
+	step := func(d time.Duration) {
+		for end := now.Add(d); now.Before(end); {
+			now = now.Add(clockSyncCheck)
+			w.check()
+		}
+	}
+
+	step(time.Hour)
+	if len(synced) != 0 {
+		t.Fatalf("synchronized at an offset of %v", offset)
+	}
+
+	// off by more than a minute, in either direction: synchronized once the deviation lasted 5 minutes
+	// (counted from the first check that saw it)
+	offset = -(8*time.Minute + 59*time.Second)
+	step(clockSyncPersist)
+	if len(synced) != 0 {
+		t.Fatal("synchronized before the deviation lasted")
+	}
+	step(clockSyncCheck)
+	if len(synced) != 1 {
+		t.Fatalf("%d synchronizations after 5 minutes, want 1", len(synced))
+	}
+	// the manager took it
+	offset = -2 * time.Second
+	step(time.Hour)
+	if len(synced) != 1 {
+		t.Fatalf("%d synchronizations with the clock in sync, want 1", len(synced))
+	}
+
+	// a manager that doesn't take the write gets another one after each cooldown
+	offset = 2 * time.Hour
+	step(clockSyncPersist + clockSyncCheck)
+	if len(synced) != 2 {
+		t.Fatalf("%d synchronizations, want 2", len(synced))
+	}
+	step(clockSyncCooldown - clockSyncCheck)
+	if len(synced) != 2 {
+		t.Fatal("synchronized again within the cooldown")
+	}
+	step(clockSyncCheck)
+	if len(synced) != 3 {
+		t.Fatalf("%d synchronizations after the cooldown, want 3", len(synced))
+	}
+
+	// a short deviation (daylight saving change the manager makes a moment later) is not written
+	offset = time.Second
+	step(time.Hour)
+	offset = -time.Hour
+	step(2 * time.Minute)
+	offset = time.Second
+	step(time.Hour)
+	// neither is an unknown or an outdated offset, nor exactly a minute
+	offset, known = time.Hour, false
+	step(time.Hour)
+	known, age = true, clockSyncMaxAge+time.Second
+	step(time.Hour)
+	age, offset = 0, time.Minute
+	step(time.Hour)
+	if len(synced) != 3 {
+		t.Fatalf("%d synchronizations, want 3", len(synced))
+	}
+
+	// a failed attempt is repeated at the next check
+	offset, syncErr = 5*time.Minute, errors.New("already scheduled")
+	step(clockSyncPersist + time.Minute)
+	syncErr = nil
+	step(clockSyncCheck)
+	if len(synced) != 4 {
+		t.Fatalf("%d synchronizations after a failed one, want 4", len(synced))
 	}
 }

@@ -47,6 +47,9 @@ func TestManagerClockOffsetTimezone(t *testing.T) {
 	if got, ok := e.ManagerClockOffset(); !ok || got != want {
 		t.Errorf("ManagerClockOffset() = %v, %v, want %v", got, ok, want)
 	}
+	if got := e.ManagerClockUpdated(); !got.Equal(now) {
+		t.Errorf("ManagerClockUpdated() = %v, want %v", got, now)
+	}
 }
 
 func TestManagerClockOffset(t *testing.T) {

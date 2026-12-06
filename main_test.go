@@ -44,6 +44,12 @@ func TestParseFlags(t *testing.T) {
 		t.Errorf("unexpected test metric config: %+v", cfg)
 	}
 
+	if cfg.clockSync {
+		t.Error("-clock-sync is on by default")
+	}
+	if cfg, err := parseFlags([]string{"--clock-sync"}, io.Discard); err != nil || !cfg.clockSync {
+		t.Errorf("--clock-sync: %v, %v", cfg.clockSync, err)
+	}
 	if cfg.managerLocation != time.Local {
 		t.Errorf("manager time zone %v, want Local", cfg.managerLocation)
 	}

@@ -42,8 +42,9 @@ type ClockTracker struct {
 	fields map[uint16]int
 	seen   map[uint16]time.Time
 
-	offset time.Duration
-	known  bool
+	offset  time.Duration
+	known   bool
+	updated time.Time
 }
 
 // NewClockTracker returns a tracker for a manager whose clock shows the wall time of loc.
@@ -93,6 +94,7 @@ func (t *ClockTracker) Observe(index uint16, value int, now time.Time) (time.Dur
 	seconds := t.fine + 3600*math.Round((t.coarse-t.fine)/3600)
 	t.offset = time.Duration(seconds * float64(time.Second))
 	t.known = true
+	t.updated = now
 	return t.offset, true
 }
 
@@ -119,6 +121,14 @@ func (t *ClockTracker) Offset() (time.Duration, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.offset, t.known
+}
+
+// Updated returns the time (as passed to Observe) at which the offset was last derived; zero while it is unknown.
+// With a manager that broadcasts its time this is less than a minute ago.
+func (t *ClockTracker) Updated() time.Time {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.updated
 }
 
 // wrapHour maps seconds to (-1800, 1800].

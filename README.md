@@ -122,6 +122,7 @@ stiebel_exporter [-device can0] [-listen :9000] [-interval 10s] [-log-level info
 | `-log-level` | `info` | `debug` logs every frame that is not exported |
 | `-test-metrics` | `false` | also request experimental values, see below |
 | `-test-interval` | `1m` | interval between two polls of the experimental values |
+| `-clock-sync` | `false` | set the manager's clock to the system clock whenever it is off by more than a minute, see below |
 | `-manager-timezone` | `Local` | time zone of the manager's clock (IANA name, e.g. `Europe/Berlin`); `Local` is the time zone of the host |
 | `-version` | | print the version and exit |
 
@@ -223,6 +224,15 @@ curl -X POST -H 'Content-Type: application/json' -d '{}' http://daedalus:9000/ap
 It answers `{"at":"<time of the write>"}` (202), or 409 while the manager's time is unknown or a synchronization
 is already scheduled. Tested on a WPM3 (2026-12-06): the manager takes the writes, restarts its seconds and broadcasts
 the new time at once; its clock ends up within about 2 s of the system clock. A wrong day was corrected the same way.
+
+### Keeping the manager's clock in sync
+
+With `-clock-sync`, the exporter sets the manager's clock by itself, with the same writes as the button, whenever
+`stiebel_manager_clock_offset_seconds` is beyond ±60 s. It needs neither `-web-write` nor the web UI. It checks every
+30 s and writes once a deviation has lasted 5 minutes – so a daylight saving change the manager makes itself a
+moment later is not written twice – and at most every 15 minutes. Every synchronization is logged with the offset
+before. Set `-manager-timezone` if the host runs in another time zone than the manager shows, otherwise the clock
+is set to the host's wall time.
 
 ## Grafana dashboard
 

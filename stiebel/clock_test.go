@@ -50,7 +50,7 @@ func TestClockTracker(t *testing.T) {
 			if _, ok := broadcastBlock(tr, shown(edge.Add(20*time.Second)), edge.Add(20*time.Second)); ok {
 				t.Fatal("offset without a minute change")
 			}
-			if _, ok := tr.Offset(); ok {
+			if _, ok := tr.Offset(); ok || !tr.Updated().IsZero() {
 				t.Fatal("Offset known without a minute change")
 			}
 			next := edge.Add(time.Minute)
@@ -68,6 +68,10 @@ func TestClockTracker(t *testing.T) {
 			}
 			if stored, ok := tr.Offset(); !ok || stored != got {
 				t.Errorf("Offset() = %v, %v", stored, ok)
+			}
+			// the last value of the block was observed 40 ms after its first
+			if want := next.Add(50*time.Second + 40*time.Millisecond); !tr.Updated().Equal(want) {
+				t.Errorf("Updated() = %v, want %v", tr.Updated(), want)
 			}
 		})
 	}

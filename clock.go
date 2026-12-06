@@ -108,3 +108,72 @@ func (s *clockSyncer) write(at time.Time) error {
 		"receiver", fmt.Sprintf("0x%03X", s.receiver))
 	return nil
 }
+
+// Automatic synchronization (-clock-sync): the manager's clock is set whenever it is off by more than
+// clockSyncThreshold. A deviation must last for clockSyncPersist first, so a daylight saving change that the manager
+// makes itself a moment later is not written twice, and after a write the next one waits for clockSyncCooldown,
+// in which the manager's broadcasts show the new time.
+const (
+	clockSyncThreshold = time.Minute
+	clockSyncCheck     = 30 * time.Second
+	clockSyncPersist   = 5 * time.Minute
+	clockSyncCooldown  = 15 * time.Minute
+	// clockSyncMaxAge is the age up to which an offset is trusted; the manager updates it every minute
+	clockSyncMaxAge = 10 * time.Minute
+)
+
+// clockWatcher starts a synchronization when the manager's clock is off.
+type clockWatcher struct {
+	sync func() (time.Time, error)
+	// offset returns the offset of the manager's clock, when it was derived and false if it is unknown
+	offset func() (time.Duration, time.Time, bool)
+	logger *slog.Logger
+	now    func() time.Time
+
+	offSince time.Time // start of the current deviation, zero if the clock is fine
+	lastSync time.Time
+}
+
+func newClockWatcher(sync func() (time.Time, error), offset func() (time.Duration, time.Time, bool),
+	logger *slog.Logger,
+) *clockWatcher {
+	return &clockWatcher{sync: sync, offset: offset, logger: logger, now: time.Now}
+}
+
+// run checks the clock every interval until ctx is canceled.
+func (w *clockWatcher) run(ctx context.Context, interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			w.check()
+		}
+	}
+}
+
+// check starts a synchronization if the clock has been off for long enough.
+func (w *clockWatcher) check() {
+	now := w.now()
+	offset, updated, ok := w.offset()
+	if !ok || now.Sub(updated) > clockSyncMaxAge || offset.Abs() <= clockSyncThreshold {
+		w.offSince = time.Time{}
+		return
+	}
+	if w.offSince.IsZero() {
+		w.offSince = now
+	}
+	if now.Sub(w.offSince) < clockSyncPersist || (!w.lastSync.IsZero() && now.Sub(w.lastSync) < clockSyncCooldown) {
+		return
+	}
+	at, err := w.sync()
+	if err != nil {
+		w.logger.Warn("cannot synchronize the clock of the manager", "offset", offset.String(), "error", err)
+		return
+	}
+	w.lastSync = now
+	w.logger.Info("the clock of the manager is off, synchronizing", "offset", offset.String(),
+		"at", at.Format("2006-01-02 15:04 MST"))
+}
