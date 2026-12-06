@@ -73,8 +73,15 @@ func testServer(t *testing.T, reg *prometheus.Registry) *httptest.Server {
 
 func testServerWithSetter(t *testing.T, reg *prometheus.Registry, setter ModeSetter) *httptest.Server {
 	t.Helper()
+	return testServerWithWriters(t, reg, setter, nil)
+}
+
+func testServerWithWriters(t *testing.T, reg *prometheus.Registry, setter ModeSetter, clock ClockSetter,
+) *httptest.Server {
+	t.Helper()
 	mux := http.NewServeMux()
-	Register(mux, reg, Info{Version: "2.4.0", Commit: "abc1234"}, slog.New(slog.NewTextHandler(io.Discard, nil)), setter)
+	Register(mux, reg, Info{Version: "2.4.0", Commit: "abc1234"}, slog.New(slog.NewTextHandler(io.Discard, nil)),
+		setter, clock)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return srv
@@ -399,5 +406,96 @@ func TestAnalysisWithoutValues(t *testing.T) {
 	srv := testServer(t, testRegistry(t, true, "Komfortbetrieb"))
 	if _, _, body := get(t, srv.URL+"/"); !strings.Contains(body, "hat dem Exporter noch nicht geantwortet") {
 		t.Error("no hint about missing analysis values")
+	}
+}
+
+// fakeClock records the synchronizations requested; err makes them fail.
+type fakeClock struct {
+	synced int
+	err    error
+}
+
+func (f *fakeClock) SyncClock() (time.Time, error) {
+	if f.err != nil {
+		return time.Time{}, f.err
+	}
+	f.synced++
+	return time.Date(2026, 12, 6, 8, 39, 0, 0, time.UTC), nil
+}
+
+func TestClockOffset(t *testing.T) {
+	for _, tc := range []struct {
+		seconds     float64
+		text, state string
+	}{
+		{0.4, "genau", "on"},
+		{-1.2, "genau", "on"},
+		{-12, "12 s nach", "on"},
+		{-539, "8 min 59 s nach", "warn"},
+		{75.4, "1 min 15 s vor", "warn"},
+		{-3725, "1 h 2 min nach", "warn"},
+	} {
+		if text, state := clockOffset(tc.seconds); text != tc.text || state != tc.state {
+			t.Errorf("clockOffset(%v) = %q, %q, want %q, %q", tc.seconds, text, state, tc.text, tc.state)
+		}
+	}
+}
+
+func TestPageReadOnlyHasNoClockForm(t *testing.T) {
+	srv := testServerWithSetter(t, testRegistry(t, true, "Komfortbetrieb"), &fakeSetter{})
+	if _, _, body := get(t, srv.URL+"/"); strings.Contains(body, "clock-form") {
+		t.Error("page without a clock setter contains the clock form")
+	}
+	if status, _ := post(t, srv.URL+"/api/v1/clock/sync", "application/json", `{}`, nil); status != http.StatusNotFound {
+		t.Errorf("without a clock setter: status %d, want 404", status)
+	}
+}
+
+func TestSyncClock(t *testing.T) {
+	reg := testRegistry(t, true, "Komfortbetrieb")
+	offset := prometheus.NewGauge(prometheus.GaugeOpts{Name: "stiebel_manager_clock_offset_seconds", Help: "offset"})
+	offset.Set(-539)
+	reg.MustRegister(offset)
+	clock := &fakeClock{}
+	srv := testServerWithWriters(t, reg, nil, clock)
+
+	_, _, body := get(t, srv.URL+"/")
+	for _, want := range []string{`id="clock-form"`, "8 min 59 s nach"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("page does not contain %q", want)
+		}
+	}
+	if strings.Contains(body, `id="mode-form"`) {
+		t.Error("page without a mode setter contains the mode form")
+	}
+
+	url := srv.URL + "/api/v1/clock/sync"
+	status, body := post(t, url, "application/json", `{}`, nil)
+	if status != http.StatusAccepted || !strings.Contains(body, `"at":"2026-12-06T08:39:00Z"`) {
+		t.Errorf("status %d, body %s", status, body)
+	}
+	for _, tc := range []struct {
+		name, contentType string
+		header            map[string]string
+		want              int
+	}{
+		{"form", "application/x-www-form-urlencoded", nil, http.StatusUnsupportedMediaType},
+		{"other origin", "application/json", map[string]string{"Sec-Fetch-Site": "cross-site"}, http.StatusForbidden},
+	} {
+		if status, _ := post(t, url, tc.contentType, `{}`, tc.header); status != tc.want {
+			t.Errorf("%s: status %d, want %d", tc.name, status, tc.want)
+		}
+	}
+	if clock.synced != 1 {
+		t.Errorf("%d synchronizations, want 1", clock.synced)
+	}
+}
+
+func TestSyncClockFails(t *testing.T) {
+	clock := &fakeClock{err: errors.New("the time of the manager is not known yet")}
+	srv := testServerWithWriters(t, testRegistry(t, true, "Komfortbetrieb"), nil, clock)
+	status, body := post(t, srv.URL+"/api/v1/clock/sync", "application/json", `{}`, nil)
+	if status != http.StatusConflict || !strings.Contains(body, "not known yet") {
+		t.Errorf("status %d, body %s", status, body)
 	}
 }

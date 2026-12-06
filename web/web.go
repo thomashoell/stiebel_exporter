@@ -1,6 +1,6 @@
 // Package web serves a small web UI with the current values of the heat pump. The values come from the Prometheus
 // registry of the exporter, so the UI causes no additional requests on the CAN bus. With a ModeSetter, the UI can
-// also change the operating mode.
+// also change the operating mode, with a ClockSetter set the clock of the manager.
 package web
 
 import (
@@ -33,6 +33,12 @@ type ModeSetter interface {
 	OperatingModes() []string
 	// SetOperatingMode sets the operating mode and returns the name read back from the heat pump.
 	SetOperatingMode(ctx context.Context, name string) (string, error)
+}
+
+// ClockSetter sets the clock of the manager to the system clock.
+type ClockSetter interface {
+	// SyncClock schedules the synchronization and returns the time at which the clock is set.
+	SyncClock() (time.Time, error)
 }
 
 // setTimeout bounds a write including waiting for a running one; below the write timeout of the HTTP server.
@@ -115,6 +121,7 @@ var sections = []section{
 	{"Verbindung", []item{
 		{"age_manager", "Manager (WPM)", age("manager"), ageText},
 		{"age_heater", "Wärmepumpe", age("heater"), ageText},
+		{"clock_offset", "Uhr des Managers", gauge("manager", "stiebel_manager_clock_offset_seconds"), clockOffset},
 	}},
 }
 
@@ -146,6 +153,8 @@ var analysis = []section{
 // hints explain values in a tooltip; the analysis values carry the control panel's name in quotes. The inverter
 // temperatures are interpreted from their behavior (docs/heat-pump-registers.md, 2026-11-29).
 var hints = map[string]string{
+	"clock_offset": "Abweichung der Uhr des Wärmepumpenmanagers von der Systemuhr des Exporters, abgeleitet aus der " +
+		"Uhrzeit, die der Manager auf dem Bus verteilt. Nach ihr laufen Zeitprogramme und Tageszähler.",
 	"exv_opening": "Öffnung des elektronischen Expansionsventils (EXV). Damit stellt der Regler die Überhitzung ein. " +
 		"Bedienteil: „Öffnungsgrad EXV“.",
 	"exv_pilot": "Vorsteuerwert: die Öffnung, die der Regler für den aktuellen Betriebspunkt erwartet; die " +
@@ -192,12 +201,15 @@ type handler struct {
 	page     *template.Template
 	now      func() time.Time
 	setter   ModeSetter
+	clock    ClockSetter
 }
 
 // Register adds the UI to mux: the page at /, its assets at /static/ and the current values at /api/v1/values.
-// With a setter (may be nil), POST /api/v1/operating-mode changes the operating mode; requests from other origins
-// are rejected.
-func Register(mux *http.ServeMux, g prometheus.Gatherer, info Info, logger *slog.Logger, setter ModeSetter) {
+// With a setter (may be nil), POST /api/v1/operating-mode changes the operating mode, with a clock (may be nil)
+// POST /api/v1/clock/sync sets the clock of the manager; requests from other origins are rejected.
+func Register(mux *http.ServeMux, g prometheus.Gatherer, info Info, logger *slog.Logger, setter ModeSetter,
+	clock ClockSetter,
+) {
 	static, err := fs.Sub(content, "static")
 	if err != nil {
 		panic(err) // the embedded directory always exists
@@ -209,6 +221,7 @@ func Register(mux *http.ServeMux, g prometheus.Gatherer, info Info, logger *slog
 		page:     template.Must(template.ParseFS(content, "templates/index.html")),
 		now:      time.Now,
 		setter:   setter,
+		clock:    clock,
 	}
 	mux.Handle("GET /static/", secure(http.StripPrefix("/static/", http.FileServerFS(static))))
 	mux.Handle("GET /{$}", secure(http.HandlerFunc(h.servePage)))
@@ -216,6 +229,10 @@ func Register(mux *http.ServeMux, g prometheus.Gatherer, info Info, logger *slog
 	if setter != nil {
 		mux.Handle("POST /api/v1/operating-mode",
 			secure(http.NewCrossOriginProtection().Handler(http.HandlerFunc(h.setOperatingMode))))
+	}
+	if clock != nil {
+		mux.Handle("POST /api/v1/clock/sync",
+			secure(http.NewCrossOriginProtection().Handler(http.HandlerFunc(h.syncClock))))
 	}
 }
 
@@ -260,6 +277,9 @@ type pageData struct {
 	Modes []string
 	// ModeSettable is set if the current mode is one of Modes.
 	ModeSettable bool
+	// ClockSettable is set if the UI can set the clock of the manager; ClockOffset is its current offset as text.
+	ClockSettable bool
+	ClockOffset   string
 	// Analysis holds the cards of the analysis tab; AnalysisAvailable is set if at least one value is known.
 	Analysis          []pageSection
 	AnalysisAvailable bool
@@ -314,6 +334,12 @@ func (h *handler) servePage(w http.ResponseWriter, _ *http.Request) {
 	if h.setter != nil {
 		data.Modes = h.setter.OperatingModes()
 		data.ModeSettable = slices.Contains(data.Modes, s.mode)
+	}
+	if h.clock != nil {
+		data.ClockSettable = true
+		if it, ok := itemByKey("clock_offset"); ok {
+			data.ClockOffset = it.evaluate(s).Text
+		}
 	}
 	for _, t := range hero {
 		it, ok := itemByKey(t.key)
@@ -401,4 +427,28 @@ func (h *handler) setOperatingMode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, modeResponse{Mode: mode})
+}
+
+type clockResponse struct {
+	// At is the time at which the clock is set.
+	At    *time.Time `json:"at,omitempty"`
+	Error string     `json:"error,omitempty"`
+}
+
+// syncClock handles POST /api/v1/clock/sync; the body is ignored, but must be JSON like for the operating mode, so
+// a form of another page can't trigger it.
+func (h *handler) syncClock(w http.ResponseWriter, r *http.Request) {
+	if ct, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || ct != "application/json" {
+		writeJSON(w, http.StatusUnsupportedMediaType, clockResponse{Error: "content type must be application/json"})
+		return
+	}
+	logger := h.logger.With("remote", r.RemoteAddr, "forwarded_for", r.Header.Get("X-Forwarded-For"))
+	logger.Info("clock synchronization requested in the web UI")
+	at, err := h.clock.SyncClock()
+	if err != nil {
+		logger.Warn("cannot set the clock of the manager", "error", err)
+		writeJSON(w, http.StatusConflict, clockResponse{Error: err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusAccepted, clockResponse{At: &at})
 }

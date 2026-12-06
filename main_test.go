@@ -44,11 +44,21 @@ func TestParseFlags(t *testing.T) {
 		t.Errorf("unexpected test metric config: %+v", cfg)
 	}
 
+	if cfg.managerLocation != time.Local {
+		t.Errorf("manager time zone %v, want Local", cfg.managerLocation)
+	}
+	cfg, err = parseFlags([]string{"-manager-timezone", "Europe/Berlin"}, io.Discard)
+	if err != nil || cfg.managerLocation.String() != "Europe/Berlin" {
+		t.Errorf("manager time zone %v, %v, want Europe/Berlin", cfg.managerLocation, err)
+	}
+
 	for _, args := range [][]string{
 		{"-interval", "0s"},
 		{"-test-interval", "0s"},
 		{"-log-level", "verbose"},
 		{"-write-receiver", "0x500"},
+		{"-manager-timezone", "Mars/Olympus"},
+		{"-manager-timezone", ""},
 		{"-unknown"},
 		{"extra"},
 	} {

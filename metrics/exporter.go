@@ -30,6 +30,7 @@ type Exporter struct {
 	logger   *slog.Logger
 	gauges   *gauges
 	controls *controls
+	clock    *managerClock
 	units    []*unit
 	// requestGap and publishBackoff are fields so tests can shorten them
 	requestGap     time.Duration
@@ -54,6 +55,16 @@ func WithTestMetrics(interval time.Duration) Option {
 	}
 }
 
+// WithManagerLocation sets the time zone of the manager's clock for stiebel_manager_clock_offset_seconds; the
+// default is the local time zone. A nil location is ignored.
+func WithManagerLocation(loc *time.Location) Option {
+	return func(e *Exporter) {
+		if loc != nil {
+			e.clock.tracker = stiebel.NewClockTracker(loc)
+		}
+	}
+}
+
 // New creates an Exporter that sends its requests to bus and registers its metrics with reg.
 func New(reg prometheus.Registerer, bus stiebel.Publisher, logger *slog.Logger, opts ...Option) (*Exporter, error) {
 	g := newGauges()
@@ -62,6 +73,7 @@ func New(reg prometheus.Registerer, bus stiebel.Publisher, logger *slog.Logger, 
 		logger:         logger,
 		gauges:         g,
 		controls:       newControls(),
+		clock:          newManagerClock(),
 		units:          newUnits(g),
 		requestGap:     requestGap,
 		publishBackoff: publishBackoff,
@@ -91,6 +103,7 @@ func New(reg prometheus.Registerer, bus stiebel.Publisher, logger *slog.Logger, 
 
 	collectors := append(g.collectors(), e.responses, e.lastResponse, e.publishErrors)
 	collectors = append(collectors, e.controls.collectors()...)
+	collectors = append(collectors, e.clock.offset)
 	if e.testInterval > 0 {
 		listenOnly := newTestUnits()
 		e.units = append(e.units, listenOnly...)
@@ -116,7 +129,8 @@ func New(reg prometheus.Registerer, bus stiebel.Publisher, logger *slog.Logger, 
 	return e, nil
 }
 
-// HandleFrame updates the metrics from a response frame. Other frames are ignored.
+// HandleFrame updates the metrics from a response frame and from the writes that carry control values or the
+// manager's time. Other frames are ignored.
 func (e *Exporter) HandleFrame(frm can.Frame) {
 	length := min(int(frm.Length), len(frm.Data))
 	msg, err := stiebel.ParseMessage(frm.Data[:length])
@@ -126,7 +140,10 @@ func (e *Exporter) HandleFrame(frm can.Frame) {
 	}
 	if msg.Type == stiebel.Write {
 		// writes between the manager and the heat module carry the control values (control.go)
-		e.controls.handleWrite(e.logger, uint16(frm.ID), msg) //nolint:gosec // CAN IDs of the heat pump are 11 bit
+		sender := uint16(frm.ID) //nolint:gosec // CAN IDs of the heat pump are 11 bit
+		e.controls.handleWrite(e.logger, sender, msg)
+		// the manager broadcasts its time as writes (clock.go)
+		e.clock.handleWrite(sender, msg)
 		return
 	}
 	if msg.Type != stiebel.Response {

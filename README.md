@@ -73,6 +73,12 @@ write after the exporter started, and some are only written when they change:
 
 `stiebel_control_last_write_timestamp_seconds{value}` tells how fresh each of them is.
 
+The manager also broadcasts its time (minute at every change, date and hour every few minutes).
+`stiebel_manager_clock_offset_seconds` is its clock minus the system clock of the exporter, negative if the manager
+is behind; time programs and the day counters follow that clock. It is good to about a second, appears a few
+minutes after a start. The manager shows wall time: if the host of the exporter runs in another time zone (e.g.
+UTC), set the manager's one with `-manager-timezone Europe/Berlin` (default `Local`, the time zone of the host).
+
 The exporter itself exposes `stiebel_exporter_build_info`, `stiebel_exporter_responses_total{unit}`,
 `stiebel_exporter_last_response_timestamp_seconds{unit}` (alert on stale data with this),
 `stiebel_exporter_publish_errors_total` and the Go/process metrics.
@@ -116,6 +122,7 @@ stiebel_exporter [-device can0] [-listen :9000] [-interval 10s] [-log-level info
 | `-log-level` | `info` | `debug` logs every frame that is not exported |
 | `-test-metrics` | `false` | also request experimental values, see below |
 | `-test-interval` | `1m` | interval between two polls of the experimental values |
+| `-manager-timezone` | `Local` | time zone of the manager's clock (IANA name, e.g. `Europe/Berlin`); `Local` is the time zone of the host |
 | `-version` | | print the version and exit |
 
 The CAN interface has to be up before the exporter starts. The exporter exits with a non-zero status if the
@@ -201,6 +208,20 @@ It answers `{"mode":"Eco-Betrieb"}` (200), 400 for a mode that cannot be set and
 or did not take the mode. Requests from other origins (`Sec-Fetch-Site`/`Origin`) are rejected, and only one write
 runs at a time. **There is no authentication yet** – only enable it in a trusted network (authentication via
 Keycloak is planned, see [docs/roadmap.md](docs/roadmap.md)). Every change is logged with the client address.
+
+### Experimental: setting the manager's clock in the web UI
+
+With `-web-write`, the page also shows the offset of the manager's clock and a button that sets it to the system
+clock of the exporter, as wall time of `-manager-timezone`. The manager takes no seconds, so the exporter writes at the next full minute: `STUNDE` and
+`MINUTE` (little endian, to the `-write-receiver`), and `TAG`/`MONAT`/`JAHR` only if the date differs. Whether it
+worked shows in `stiebel_manager_clock_offset_seconds` after the manager's next minute change.
+
+```
+curl -X POST -H 'Content-Type: application/json' -d '{}' http://daedalus:9000/api/v1/clock/sync
+```
+
+It answers `{"at":"<time of the write>"}` (202), or 409 while the manager's time is unknown or a synchronization
+is already scheduled. **Untested on a real manager** – nothing else on the bus writes these registers.
 
 ## Grafana dashboard
 

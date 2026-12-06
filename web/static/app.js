@@ -1,5 +1,5 @@
 // Refreshes the values of the page every 10 seconds (the default poll interval of the exporter) and, if the
-// exporter runs with -web-write, sends operating mode changes.
+// exporter runs with -web-write, sends operating mode changes and clock synchronizations.
 "use strict";
 
 const refreshMs = 10000;
@@ -90,6 +90,48 @@ if (modeForm) {
   });
   modeForm.addEventListener("submit", submitMode);
 }
+
+// Clock of the manager: the exporter sets it at the next full minute; the offset shown follows after the next
+// minute change of the manager.
+const clockForm = document.getElementById("clock-form");
+
+function setClockStatus(text, state) {
+  const status = document.getElementById("clock-status");
+  status.textContent = text;
+  if (state) {
+    status.dataset.state = state;
+  } else {
+    delete status.dataset.state;
+  }
+}
+
+async function submitClock(event) {
+  event.preventDefault();
+  const button = clockForm.querySelector("button");
+  if (button.disabled) return;
+  if (!window.confirm("Uhr des Wärmepumpenmanagers auf die Systemuhr des Exporters stellen?")) return;
+  button.disabled = true;
+  setClockStatus("Wird angefordert …");
+  try {
+    const resp = await fetch("/api/v1/clock/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error || resp.statusText);
+    const at = new Date(data.at);
+    const time = at.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+    setClockStatus(`Wird um ${time} Uhr gestellt; die Abweichung folgt etwa eine Minute später.`, "on");
+    // no second request before the write and the next minute change of the manager
+    setTimeout(() => { button.disabled = false; }, Math.max(at - Date.now(), 0) + 60000);
+  } catch (err) {
+    setClockStatus(`Nicht gestellt: ${err.message}`, "warn");
+    button.disabled = false;
+  }
+}
+
+if (clockForm) clockForm.addEventListener("submit", submitClock);
 
 async function refresh() {
   const offline = document.getElementById("offline");

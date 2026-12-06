@@ -48,7 +48,7 @@ h1 { font-size: 1.5rem; margin: 0 0 0.5rem; }
 .mode { margin: 0 0 0.5rem; color: var(--muted); }
 .mode strong { color: var(--text); }
 
-/* operating mode change (only with -web-write) */
+/* operating mode change and clock synchronization (only with -web-write) */
 .mode-form {
   display: flex;
   flex-wrap: wrap;
@@ -60,7 +60,9 @@ h1 { font-size: 1.5rem; margin: 0 0 0.5rem; }
   border: 1px solid var(--border);
   border-radius: 0.75rem;
 }
-.mode-form label { color: var(--muted); }
+.mode-form label, .mode-form .label { color: var(--muted); }
+.mode-form .label strong { color: var(--text); }
+.mode-form .label [data-state="warn"] { color: var(--warn); }
 .mode-form select,
 .mode-form button {
   font: inherit;

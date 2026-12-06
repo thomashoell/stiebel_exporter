@@ -511,3 +511,49 @@ Rechecked all heat request edges since 2026-11-30 08:45 UTC with `step=15s` inst
 - **Exceptions are tied to hot water only:** a hot water request interrupts a running cycle with the integral mid-way
   (553, 608, −176, −112 – positive or negative), and the first heating start ~40 min after a charge comes with the
   integral at 0 (min over 5 min = 0), i.e. without the −1000 threshold.
+
+### 2026-12-06: Days 1.–5.12. – motor current vs. electricity counter
+
+Outdoor daily mean −0.1 … +5.9 °C, 15–17 heating cycles and 3–4 hot water charges per day, compressor on 52–67 %,
+7–14 defrosts per day, no booster heater, tank 39.5–49.0 °C, no scrape gaps, no publish errors, no log lines besides
+frames. Frame log: no new sender/receiver/index combinations compared with 2.12.
+
+The day counters of the manager (`…_watt_hours{time_frame="day"}`) reset at **00:12 local time** (its clock is 12 min
+behind), `time_frame="total"` is only updated at that moment (whole kWh). Day values therefore have to be read right
+before 00:12 (`increase()` or the total at midnight give shifted values).
+
+| Day | Outdoor | Electricity heating / hot water | Heat heating / hot water | COP | ∫ I dt | Wh per Ah | ∫ I·mod dt | Wh per A·%·h |
+|---|---|---|---|---|---|---|---|---|
+| 1.12. | 1.4 °C | 16.6 / 3.0 kWh | 76.3 / 12.8 kWh | 4.55 | 129 Ah | 152 | 5941 | 3.30 |
+| 2.12. | 3.8 °C | 11.9 / 2.2 kWh | 61.7 / 10.5 kWh | 5.11 | 113 Ah | 125 | 4448 | 3.17 |
+| 3.12. | 5.9 °C | 9.6 / 2.3 kWh | 57.5 / 11.3 kWh | 5.78 | 108 Ah | 110 | 3604 | 3.31 |
+| 4.12. | 1.8 °C | 18.6 / 3.1 kWh | 85.5 / 13.3 kWh | 4.56 | 144 Ah | 151 | 6522 | 3.32 |
+| 5.12. | −0.1 °C | 20.9 / 3.6 kWh | 87.0 / 15.7 kWh | 4.19 | 148 Ah | 165 | 7761 | 3.16 |
+
+- **The motor current (0x06B4) is the phase current behind the inverter, not the mains current:** energy per Ah
+  varies by 50 % between the days (110–165 Wh/Ah; regression slope 286 Wh/Ah with an intercept of −18 kWh), so there
+  is no fixed voltage. The inverter raises the motor voltage with the speed (V/f).
+- **Current × modulation gives the power:** the daily integral of `current × modulation` matches the counter within
+  ±3 % (3.16–3.32 Wh per A·%·h, r = 0.996, intercept 0.5 kWh/day ≈ 22 W for fan, electronics, standby):
+  **P ≈ 3.2 W × I [A] × modulation [%]**, e.g. 10 A at 100 % ≈ 3.2 kW. That gives an electrical power estimate with
+  15 s resolution, where the counter only yields day sums.
+- The split into heating and hot water fits less well (2.0–3.4 for hot water): the hot water counter has few kWh per
+  day and the assignment by `stiebel_hot_water_request` is coarse.
+
+**Clock of the manager (frame log):** the manager (0x480) broadcasts its time as writes, little endian
+(`0x1E00` = 30):
+
+| Index | Name | To | Interval |
+|---|---|---|---|
+| 0x0126 | MINUTE | 0x519 (group) and 0x100 (control panel) | at every minute change |
+| 0x0125 | STUNDE | 0x100 | at every hour change |
+| 0x0122 | TAG | 0x100 | at every day change |
+| 0x0126, 0x0125, 0x0122, 0x0123, 0x0124 | MINUTE, STUNDE, TAG, MONAT, JAHR (+2000) | 0x519 | as a block every 1–6 min (~410 per day) |
+
+WOCHENTAG (0x0121) and SEKUNDE (0x0127) never appear. The minute change comes at second 59 of the real minute and the
+manager is 9 minutes behind (2026-12-06 08:38:59 CET → 08:30), so its clock runs **8 min 59 s slow**; the day
+counters reset shortly after its midnight. `stiebel_manager_clock_offset_seconds` measures the offset passively
+(minute change for the seconds, the block for hours and date). With `-web-write` the web UI can set the clock: at
+the next full system minute it writes STUNDE and MINUTE (and the date fields that differ) to the manager –
+**untested**, nobody else on the bus writes these indexes; open whether the manager takes them and whether a write
+of MINUTE restarts its seconds.
