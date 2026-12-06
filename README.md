@@ -222,7 +222,7 @@ curl -X POST -H 'Content-Type: application/json' -d '{}' http://daedalus:9000/ap
 
 It answers `{"at":"<time of the write>"}` (202), or 409 while the manager's time is unknown or a synchronization
 is already scheduled. Tested on a WPM3 (2026-12-06): the manager takes the writes, restarts its seconds and broadcasts
-the new time at once; its clock ends up about 2 s behind the system clock.
+the new time at once; its clock ends up within about 2 s of the system clock. A wrong day was corrected the same way.
 
 ## Grafana dashboard
 
