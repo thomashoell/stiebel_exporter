@@ -565,3 +565,14 @@ tested on 2026-12-06 (3.7.0, `-manager-timezone Europe/Berlin` because the host 
   system minute. Offset afterwards −2.0 s (−1.4 s in the first minute, measured from the immediate broadcast).
 - So the manager takes clock writes from 0x680 without any further handshake; the remaining ~2 s are its processing
   time and can't be written away (no seconds register).
+
+Date test on the same day: `cansend can0 680#9000FA01220500` (TAG = 5 instead of 6) at 09:17:57.81.
+
+- The manager took it within 30 ms: DATUM `0x050C` to 0x319, TAG = 5 to 0x519 and 0x100; the offset went to
+  −86 458 s once the next block arrived (09:19:30).
+- **Any clock write restarts the manager's seconds, also one of TAG only:** its minute change moved from second 1.1
+  to second 58.2 of the system minute – the extra 58 s. Clock writes therefore belong at a full minute.
+- Back with the web UI at 09:27:00.1: the exporter wrote TAG, STUNDE and MINUTE (`offset_before=-24h0m58.2s`); the
+  manager broadcast the full block with TAG = 6 0.7 s later. Offset afterwards −0.8 s, then −0.3 s.
+- The day and total counters for electricity and heat did not change through either date change (no reset, no
+  carry-over). MONAT and JAHR were not written, they take the same path.
