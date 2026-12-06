@@ -555,5 +555,13 @@ manager is 9 minutes behind (2026-12-06 08:38:59 CET → 08:30), so its clock ru
 counters reset shortly after its midnight. `stiebel_manager_clock_offset_seconds` measures the offset passively
 (minute change for the seconds, the block for hours and date). With `-web-write` the web UI can set the clock: at
 the next full system minute it writes STUNDE and MINUTE (and the date fields that differ) to the manager –
-**untested**, nobody else on the bus writes these indexes; open whether the manager takes them and whether a write
-of MINUTE restarts its seconds.
+tested on 2026-12-06 (3.7.0, `-manager-timezone Europe/Berlin` because the host runs on UTC):
+
+- Offset before −539.3 s. Write of STUNDE = 9 and MINUTE = 9 to 0x480 at 09:09:00.06 CET.
+- About 1.3 s later, at 09:09:01.36, the manager broadcast MINUTE and STUNDE to 0x519 and to the
+  control panel (0x100), and 0x180 sent DATUM (0x000A, `0x060C` = day 6, month 12) and UHRZEIT (0x0009, `0x0909` =
+  09:09) to 0x319.
+- The manager restarts its seconds with the write: its minute change moved from second 59.2 to second 1.98 of the
+  system minute. Offset afterwards −2.0 s (−1.4 s in the first minute, measured from the immediate broadcast).
+- So the manager takes clock writes from 0x680 without any further handshake; the remaining ~2 s are its processing
+  time and can't be written away (no seconds register).

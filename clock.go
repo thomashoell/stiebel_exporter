@@ -13,8 +13,9 @@ import (
 // Experimental write support: set the clock of the manager to the system clock (as wall time of -manager-timezone),
 // from the web UI with -web-write.
 // The manager broadcasts its time (stiebel.ClockTracker) but takes no seconds, so the write is sent at the next
-// full minute of the system clock. Untested whether the manager keeps or restarts its seconds on a write of
-// MINUTE; the result shows in stiebel_manager_clock_offset_seconds after its next minute change.
+// full minute of the system clock. The manager (WPM3) takes the writes, restarts its seconds with them and
+// broadcasts the new time about 1.3 s later, which leaves its clock about 2 s behind (2026-12-06). The result
+// shows in stiebel_manager_clock_offset_seconds.
 
 // clockWriteGap is the pause between the writes of one synchronization.
 const clockWriteGap = 50 * time.Millisecond
