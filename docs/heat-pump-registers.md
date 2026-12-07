@@ -641,3 +641,22 @@ points 0x01AC −5, 0x01AD −2, 0x01AE −20, 0x01AF −20 °C.
   pointer ~1.0 bar. With the expansion vessel pre-charge of 1.2 bar the minimum cold fill pressure is ~1.5 bar
   (pre-charge + 0.3 bar). Possible alert thresholds: warning below 1.3 bar, critical below 1.0 bar, warning above
   2.5 bar.
+
+### 2026-12-07: Verified with 3.9.0 during a hot water charge
+
+The panel (Info › Anlage › Heizung) and `stiebel_heating_pressure_bar` / `stiebel_heating_flow_rate_liters_per_minute`
+showed the same values: **1.88 bar** (0x0674 = 188) and **14.29 l/min** (0x0673 = 1429) – both scales (÷100) are
+confirmed. The pressure rises from 1.59 bar (pump off, cold) to 1.88 bar while charging at 50 °C.
+
+The third page of the menu, matched the same way (0x180 → 0x100 at 13:16 CET):
+
+| Display | Value | Index |
+|---|---|---|
+| AUSSENTEMPERATUR | 1.9 °C | 0x000C |
+| ISTTEMPERATUR HK 1 | 27.9 °C | 0x02CA (279, ÷10) – the heating circuit is controlled on the return sensor (T(Puffer)) |
+| SOLLTEMPERATUR HK 1 | 34.0 °C | 0x01D7 HILFSKESSELSOLL |
+| VORLAUFISTTEMPERATUR WP | 50.7 °C | 0x06A0 / 0x06A1 (507–511, ÷10) |
+| VORLAUFISTTEMPERATUR NHZ | 50.8 °C | 0x06A0 / 0x06A1 – flow behind the booster heater (Nachheizstufe) |
+
+At the same moment 0xFDF3 = 50.8, 0xFDF5 = 51.1 and 0xFDF4 = 41.8 (RÜCKLAUFISTTEMPERATUR WP 41.4): 0x700 reports
+**0xFDF3 ≈ flow of the heat pump, 0xFDF5 ≈ flow behind the booster heater (NHZ), 0xFDF4 ≈ return of the heat pump**.
