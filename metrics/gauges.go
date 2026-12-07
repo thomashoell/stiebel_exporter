@@ -218,8 +218,7 @@ func newGauges() *gauges {
 		flowRate: prometheus.NewGauge(prometheus.GaugeOpts{
 			Namespace: namespace,
 			Name:      "heating_flow_rate_liters_per_minute",
-			Help: "Volume flow of the heating circuit (0x0673 of the manager, panel: Volumenstrom); the scale " +
-				"(raw / 100) is not yet verified against the panel while the pump runs.",
+			Help:      "Volume flow of the heating circuit (0x0673 of the manager, panel: Volumenstrom).",
 		}),
 		compressorCurrent: prometheus.NewGauge(prometheus.GaugeOpts{
 			Namespace: namespace,

@@ -44,7 +44,7 @@ disable the old `wlp_exporter` service before enabling `stiebel_exporter`.
 | `stiebel_heater_defrosts` | | `STARTS_ABTAUUNG` (0x0806), counted by the heat pump |
 | `stiebel_heater_last_defrost_duration_seconds` | | `ZEITDAUER_LETZTE_ABTAUUNG` (0x0807), unit assumed |
 | `stiebel_heating_pressure_bar` | | 0x0674 of the manager: water pressure of the heating circuit (panel: Heizungsdruck) |
-| `stiebel_heating_flow_rate_liters_per_minute` | | 0x0673 of the manager: volume flow of the heating circuit (panel: Volumenstrom); scale raw / 100 not yet verified |
+| `stiebel_heating_flow_rate_liters_per_minute` | | 0x0673 of the manager: volume flow of the heating circuit (panel: Volumenstrom) |
 | `stiebel_compressor_current_amperes` | | 0x06B4: current of the compressor motor (panel: Strom Motor) |
 | `stiebel_expansion_valve_opening_percent` | `value` | `actual`: `EXV_OEFFNUNGSGRAD` (0x07CA), `pilot`: `VORSTEUER_OEFFNUNGSGRAD` (0x07F6) |
 | `stiebel_superheat_kelvin` | `value` | `setpoint`: `SOLLWERT_UEBERHITZUNG` (0x07F3), `actual`: `ISTWERT_UEBERHITZUNG_VERDAMPFER` (0x07F4); meaningless during defrosts |
