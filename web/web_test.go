@@ -499,3 +499,18 @@ func TestSyncClockFails(t *testing.T) {
 		t.Errorf("status %d, body %s", status, body)
 	}
 }
+
+func TestPressure(t *testing.T) {
+	for _, tc := range []struct {
+		v           float64
+		text, state string
+	}{
+		{1.59, "1,59 bar", "on"},
+		{1.25, "1,25 bar", "warn"},
+		{2.6, "2,60 bar", "warn"},
+	} {
+		if text, state := pressure(tc.v); text != tc.text || state != tc.state {
+			t.Errorf("pressure(%v) = %q, %q, want %q, %q", tc.v, text, state, tc.text, tc.state)
+		}
+	}
+}
