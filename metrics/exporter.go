@@ -107,7 +107,6 @@ func New(reg prometheus.Registerer, bus stiebel.Publisher, logger *slog.Logger, 
 	if e.testInterval > 0 {
 		listenOnly := newTestUnits()
 		e.units = append(e.units, listenOnly...)
-		e.units = append(e.units, newPolledTestUnit())
 		testValues := newTestValues()
 		for _, u := range e.units {
 			if slices.Contains(testUnits, u.name) {

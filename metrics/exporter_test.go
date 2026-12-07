@@ -110,6 +110,14 @@ func TestHandleFrame(t *testing.T) {
 		{"heater flow temperature", stiebel.Heizmodul, 0x0822, 308, "stiebel_flow_temperature_celsius", `stiebel_flow_temperature_celsius{sensor="heat_pump"} 30.8`},
 		{"heating pressure", stiebel.Kessel, 0x0674, 159, "stiebel_heating_pressure_bar", "stiebel_heating_pressure_bar 1.59"},
 		{"flow rate", stiebel.Kessel, 0x0673, 1250, "stiebel_heating_flow_rate_liters_per_minute", "stiebel_heating_flow_rate_liters_per_minute 12.5"},
+		{"inverter voltage", gatewayID, 0x06B1, 2245, "stiebel_inverter_voltage_volts", "stiebel_inverter_voltage_volts 224.5"},
+		{"inverter input current", gatewayID, 0x06B2, 105, "stiebel_inverter_input_current_amperes", "stiebel_inverter_input_current_amperes 10.5"},
+		{"compressor frequency", gatewayID, 0x06EB, 54, "stiebel_compressor_frequency_hertz", `stiebel_compressor_frequency_hertz{value="actual"} 54`},
+		{"fan frequency", gatewayID, 0xC283, 11, "stiebel_heater_fan_frequency_hertz", `stiebel_heater_fan_frequency_hertz{value="setpoint"} 11`},
+		{"evaporator temperature", gatewayID, 0x07A9, 0xFFFD, "stiebel_refrigerant_temperature_celsius", `stiebel_refrigerant_temperature_celsius{sensor="evaporator"} -0.3`},
+		{"oil sump temperature", gatewayID, 0x0A39, 952, "stiebel_compressor_oil_sump_temperature_celsius", "stiebel_compressor_oil_sump_temperature_celsius 95.2"},
+		{"compressor hours heating", gatewayID, 0x07FC, 17149, "stiebel_operating_time_seconds", `stiebel_operating_time_seconds{component="compressor",mode="heating"} 6.17364e+07`},
+		{"booster heater hours", gatewayID, 0x0805, 330, "stiebel_operating_time_seconds", `stiebel_operating_time_seconds{component="booster_heater",mode="stage_1_2"} 1.188e+06`},
 		{"compressor current", stiebel.Heizmodul, 0x06B4, 82, "stiebel_compressor_current_amperes", "stiebel_compressor_current_amperes 8.2"},
 		{"expansion valve", stiebel.Heizmodul, 0x07CA, 284, "stiebel_expansion_valve_opening_percent", `stiebel_expansion_valve_opening_percent{value="actual"} 28.4`},
 		{"superheat set point", stiebel.Heizmodul, 0x07F3, 64, "stiebel_superheat_kelvin", `stiebel_superheat_kelvin{value="setpoint"} 6.4`},
@@ -256,6 +264,13 @@ func TestPoll(t *testing.T) {
 	for _, i := range []uint16{0x06B4, 0x07CA, 0x07F6, 0x07F3, 0x07F4, 0xC2C3, 0xC1E7, 0xC2C2, 0xC1E6} {
 		want = append(want, request{stiebel.Heizmodul, i})
 	}
+	// process data, starts and operating hours from the gateway (2026-12-07)
+	for _, i := range []uint16{
+		0x06B1, 0x06B2, 0x06EB, 0x06EC, 0xC281, 0xC283, 0x06D9, 0x07A9, 0xC2BF, 0x0A39,
+		0x071C, 0x071D, 0x07FC, 0x0802, 0x0808, 0x0259, 0x025A, 0x0805,
+	} {
+		want = append(want, request{gatewayID, i})
+	}
 
 	if len(got) != len(want) {
 		t.Fatalf("got %d requests, want %d: %v", len(got), len(want), got)
@@ -390,7 +405,7 @@ func TestTestMetrics(t *testing.T) {
 	regular := len(bus.frames)
 
 	e.PollTest(context.Background())
-	// manager (0x180), heater, 0x480 and 0x514 are asked; 0x100 and 0x700 are only listened to
+	// manager (0x180), heater, 0x480 and the gateway (0x514) are asked; 0x100 and 0x700 are only listened to
 	if got, want := len(bus.frames)-regular, len(testIndexes)*4-1; got != want {
 		t.Errorf("test poll sent %d requests, want %d", got, want)
 	}
@@ -504,5 +519,42 @@ func TestOperatingModeKeepsOnlyCurrentMode(t *testing.T) {
 	}
 	if !strings.Contains(string(got), `stiebel_operating_mode{mode="Programmbetrieb"} 512`) || strings.Contains(string(got), "Komfortbetrieb") {
 		t.Errorf("unexpected operating mode series:\n%s", got)
+	}
+}
+
+func TestCompressorStarts(t *testing.T) {
+	e, _ := newTestExporter(t, &fakeBus{})
+	value := func() float64 { return testutil.ToFloat64(e.gauges.compressorStarts) }
+	poll := func(high, low uint16) {
+		e.HandleFrame(response(gatewayID, 0x071C, high))
+		e.HandleFrame(response(gatewayID, 0x071D, low))
+	}
+
+	// the low part alone exports nothing
+	e.HandleFrame(response(gatewayID, 0x071D, 567))
+	if v := value(); v != 0 {
+		t.Fatalf("starts = %v before the thousands", v)
+	}
+	poll(40, 950)
+	if v := value(); v != 40950 {
+		t.Fatalf("starts = %v, want 40950", v)
+	}
+	poll(40, 999)
+	// carry read half way: thousands from after, rest from before (41999) and the other way round (40000)
+	for _, p := range [][2]uint16{{41, 999}, {40, 0}} {
+		poll(p[0], p[1])
+		if v := value(); v != 40999 {
+			t.Errorf("starts = %v after %v, want 40999", v, p)
+		}
+	}
+	poll(41, 0)
+	if v := value(); v != 41000 {
+		t.Errorf("starts = %v, want 41000", v)
+	}
+	// a counter that really was reset is taken once it is read twice
+	poll(0, 3)
+	poll(0, 3)
+	if v := value(); v != 3 {
+		t.Errorf("starts = %v after a reset, want 3", v)
 	}
 }

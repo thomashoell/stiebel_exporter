@@ -660,3 +660,41 @@ The third page of the menu, matched the same way (0x180 → 0x100 at 13:16 CET):
 
 At the same moment 0xFDF3 = 50.8, 0xFDF5 = 51.1 and 0xFDF4 = 41.8 (RÜCKLAUFISTTEMPERATUR WP 41.4): 0x700 reports
 **0xFDF3 ≈ flow of the heat pump, 0xFDF5 ≈ flow behind the booster heater (NHZ), 0xFDF4 ≈ return of the heat pump**.
+
+### 2026-12-07: Control panel menu "Info › Wärmepumpe" mapped to indexes
+
+The control panel reads this menu from **0x514** (the gateway address of the manager). 0x514 answers some indexes
+itself (values the manager polls anyway) and forwards the others as 0x480 → 0x500 reads to the heat module. Matched
+with the frame log at 13:22–13:24 CET during a hot water charge:
+
+| Page | Display | Value | Index | Raw | Scale | Exported? |
+|---|---|---|---|---|---|---|
+| Prozessdaten | RÜCKLAUFTEMPERATUR | 47.2 °C | 0x0016 | | | yes (return, manager) |
+| | VORLAUFTEMPERATUR | 52.1 °C | 0x01D6 WPVORLAUFIST | | | yes (flow, manager) |
+| | FROSTSCHUTZTEMPERATUR | 68.5 °C | **0x0A36** EINGANG14 | 685 | ÷10 | no – the "condensing temperature" hypothesis is wrong, the panel calls it frost protection temperature |
+| | AUSSENTEMPERATUR | 0.5 °C | 0x0662 | 5 | ÷10 | outdoor sensor of the heat pump (manager's: 0x000C) |
+| | VERDAMPFERTEMPERATUR | −0.3 °C | 0x07A9 VERDAMPFERISTTEMP_KOMPENSIERT | −3 | ÷10 | no |
+| | SAUGGASTEMP VERDICHTER | 4.9 °C | 0x06D9 | 49 | ÷10 | no |
+| | HEISSGASTEMPERATUR | 109.4 °C | 0x0265 | | | yes |
+| | ÖLSUMPFTEMPERATUR | 95.2 °C | 0x0A39 EINGANG17 | 952 | ÷10 | no |
+| | DRUCK NIEDERDRUCK / HOCHDRUCK | 6.34 / 34.28 bar | 0x07A7 / 0x07A6 | 63.4 / 342.8 | ÷10 | yes |
+| | WP WASSERVOLUMENSTROM | 14.3 l/min | 0x02E2 WE_KONFIGURATION | 143 | ÷10 | no (manager's 0x0673 is exported) |
+| | STROM INVERTER | 10.5 A | 0x06B2 | 105 | ÷10 | no – input current of the inverter (0x06B4 = motor current) |
+| | SPANNUNG INVERTER | 224.5 V | 0x06B1 | 2245 | ÷10 | no |
+| | ISTDREHZAHL / SOLLDREHZAHL VERDICHTER | 54 / 54 Hz | 0x06EB / 0x06EC | 54 | – | no |
+| | SOLLDREHZAHL / ISTDREHZAHL LÜFTER | 11 / 11 Hz | 0xC283 / 0xC281 | 11 | – | no |
+| | VERDAMPFEREINGANGSTEMPE(RATUR) | 6.1 °C | 0xC2BF | 61 | ÷10 | no |
+| Laufzeit | VD HEIZEN | 17149 h | 0x07FC LZ_VERD_1_HEIZBETRIEB | 17.149 | ×1000 (decoded value) | no |
+| | VD WARMWASSER | 3959 h | 0x0802 | 3959 | – | no |
+| | VD ABTAUEN | 189 h | 0x0808 ABTAUZEIT_VERD1 | 189 | – | no |
+| | NHZ 1 / NHZ 2 / NHZ 1/2 | 58 / 58 / 330 h | 0x0259 / 0x025A / 0x0805 | | – | no |
+| | ZEIT ABTAUEN | 4 min | 0x0807 ZEITDAUER_LETZTE_ABTAUUNG | 4 | minutes (0x514) | yes, from the heat module, which answers in seconds (109–267 s over 7 days) |
+| | STARTS ABTAUEN | 8212 | 0x0806 | | | yes |
+| Starts | VERDICHTER | 40567 | **0x071C (thousands) + 0x071D** | 40 / 567 | 1000 × hi + lo | no |
+| Leistungsaufnahme, Wärmemenge | VD/NHZ day and total | | 0x091A–0x0931 | | | yes |
+
+Inverter input power at that moment: 224.5 V × 10.5 A = 2.36 kW.
+
+0x514 and the heat module answer some indexes differently: 0x0807 in minutes (0x514) vs. seconds (0x500), the
+operating hours 0x07FC/0x0802 as on the panel (17149 h / 3959 h) at 0x514 vs. 8475 / 4157 at the heat module (its
+own counters, probably since a replacement). The exporter reads the panel's values from 0x514 (unit "gateway").
