@@ -108,6 +108,8 @@ func TestHandleFrame(t *testing.T) {
 		{"operating mode", stiebel.Kessel, 0x0112, 0x0300, "stiebel_operating_mode", `stiebel_operating_mode{mode="Komfortbetrieb"} 768`},
 		{"unknown operating mode", stiebel.Kessel, 0x0112, 0x0900, "stiebel_operating_mode", `stiebel_operating_mode{mode="unknown"} 2304`},
 		{"heater flow temperature", stiebel.Heizmodul, 0x0822, 308, "stiebel_flow_temperature_celsius", `stiebel_flow_temperature_celsius{sensor="heat_pump"} 30.8`},
+		{"heating pressure", stiebel.Kessel, 0x0674, 159, "stiebel_heating_pressure_bar", "stiebel_heating_pressure_bar 1.59"},
+		{"flow rate", stiebel.Kessel, 0x0673, 1250, "stiebel_heating_flow_rate_liters_per_minute", "stiebel_heating_flow_rate_liters_per_minute 12.5"},
 		{"compressor current", stiebel.Heizmodul, 0x06B4, 82, "stiebel_compressor_current_amperes", "stiebel_compressor_current_amperes 8.2"},
 		{"expansion valve", stiebel.Heizmodul, 0x07CA, 284, "stiebel_expansion_valve_opening_percent", `stiebel_expansion_valve_opening_percent{value="actual"} 28.4`},
 		{"superheat set point", stiebel.Heizmodul, 0x07F3, 64, "stiebel_superheat_kelvin", `stiebel_superheat_kelvin{value="setpoint"} 6.4`},
@@ -236,6 +238,8 @@ func TestPoll(t *testing.T) {
 	for _, i := range []uint16{0x0016, 0x01D6, 0x000C, 0x000E, 0x0002, 0x0003, 0x0013, 0x0A06, 0x0005, 0x0112, 0x01D2} {
 		want = append(want, request{stiebel.Kessel, i})
 	}
+	// heating pressure and volume flow (2026-12-07)
+	want = append(want, request{stiebel.Kessel, 0x0674}, request{stiebel.Kessel, 0x0673})
 	for i := uint16(0x091A); i <= 0x0921; i++ {
 		want = append(want, request{stiebel.Kessel, i})
 	}

@@ -591,3 +591,53 @@ defrost, standstill).
 | 0x068D | TEST_OBJEKT_76 | heat module → manager, on change | **electrical power in 0.1 kW**: r = 0.98 with 3.2 W × current × modulation, slope 0.996, offset +0.07 kW (the fan); 0 at standstill, up to 3.3 kW |
 | 0x063B | KUEHLFUNKTION | heat module → 0x380, on change | **compressor modulation in %**: slope 0.97, offset 0.06 against `stiebel_compressor_modulation_percent` while running (46/45, 65/65, 77/76) |
 | 0xFE09 | – | 0x700 → manager | **not a room temperature**: 20.0–20.1 at standstill, 21.6–21.8 while the heat pump runs, and it jumps between the two within 1–3 min of a start or stop. Fits a **system pressure in 0.01 bar** (2.00 bar, +0.17 bar with the circulation pump running) – to be checked against the pressure shown at the control panel or a manometer |
+
+**Installation documents (photos 2026-12-06):**
+
+- Expansion vessel sticker: pre-charge (Vordruck) **1.2 bar**, checked 2020–2025. A system pressure of about 2.0 bar
+  is plausible with it, which supports 0xFE09 = system pressure in 0.01 bar (still to be read at the manometer).
+- Hydraulic module HM, 3-phase: booster heater (DHC) **2.9 / 5.8 / 8.7 kW** on L1 / L1+L2 / L1+L2+L3. This matches
+  0xFE1E = 1 / 3 / 7 (one bit per phase); booster power ≈ 2.9 kW × stages. 0x068D (electrical power of the heat
+  module) does not include it.
+- Sensor inputs X2 of the HM (candidates for 0xFDF3/0xFDF4): T(MK) mixer circuit, T(Aussen), T(WW), T(KOLL),
+  T(KUE)/T(WW) (flow for cooling or lower tank sensor with solar), T(2.WE) second heat generator, T(Puffer) buffer.
+  Outputs X4: hot water charge pump, circulation/2nd heat generator, mixer, mixer circuit pump, heating circuit pump,
+  cooling/solar, 2nd heat generator, EVU release input.
+- Type plate of the manager: WPM 3, order no. 303623, no. 9436-000871, V39013.
+- Terminal block X2 of the HM (photo 2026-12-07): wired are **T(Aussen)**, **T(WW)** and **T(Puffer)** (confirmed by
+  the control panel, see below). Fernb.1/3, T(MK), T(KOLL), T(KUE)/T(WW) and T(2.WE) are free – no mixer circuit,
+  no solar, no cooling sensor. Without a buffer tank the buffer sensor is the **heating return sensor**: the panel
+  shows PUFFERISTTEMPERATUR = RÜCKLAUFISTTEMPERATUR. 0xFDF3 and 0xFDF4 therefore come from sensors inside the HM
+  or the heat pump. X1 (CAN) carries several red/black twisted pairs (bus to outdoor unit, control
+  panel and the exporter).
+
+### 2026-12-07: Control panel menu "Info › Anlage › Heizung" mapped to indexes
+
+While the menu is open, the control panel (0x100) requests its values from the manager (0x180); the frame log
+shows those requests at the moment of the photos (12:39 CET), so each line can be matched to its index:
+
+| Display | Value | Index (0x180 → 0x100) | Raw | Scale |
+|---|---|---|---|---|
+| RÜCKLAUFISTTEMPERATUR WP | 27.6 °C | 0x06AC (TEST_OBJEKT_107) | 276 | ÷10 |
+| VORLAUFISTTEMPERATUR | 36.2 °C | 0x06A2 (TEST_OBJEKT_97) | 362 | ÷10 |
+| RÜCKLAUFISTTEMPERATUR | 30.2 °C | 0x0078 PUFFERTEMP_UNTEN1 / 0x02CA | 30.2 / 302 | – / ÷10 |
+| FESTWERTSOLLTEMPERATUR | AUS | 0x01C0 FESTWERT | 144 | marker for "off" |
+| PUFFERISTTEMPERATUR | 30.2 °C | 0x0078 PUFFERTEMP_UNTEN1 | 30.2 | – |
+| PUFFERSOLLTEMPERATUR | 34.2 °C | 0x01D5 PUFFERSOLL | 34.2 | – (= heating flow set point) |
+| **HEIZUNGSDRUCK** | **1.59 bar** | **0x0674 (TEST_OBJEKT_51)** | 159 | ÷100 |
+| **VOLUMENSTROM** | 0.00 l/min | **0x0673 (TEST_OBJEKT_50)** | 0 | probably ÷100, to confirm while the pump runs |
+| ANLAGENFROST | 4.0 °C | 0x0A00 AUSSEN_FROSTTEMP | 4 | – |
+
+Also requested on the way through the menu: 0x06A0 (362) and 0x06A1 (355), 0x06A4 (0), 0x068F (1), the bivalence
+points 0x01AC −5, 0x01AD −2, 0x01AE −20, 0x01AF −20 °C.
+
+- **0xFE09 is not the heating pressure** (200 vs. 1.59 bar on the display) – still unknown.
+- **0xFDF4 ≈ RÜCKLAUFISTTEMPERATUR WP** (27.8 vs. 27.6 °C at the same moment): the return sensor of the heat pump in
+  the HM. 0xFDF5 (36.1) ≈ VORLAUFISTTEMPERATUR, 0xFDF3 (35.1) a second flow sensor.
+- Candidates for regular metrics: heating pressure 0x0674 and flow rate 0x0673 from 0x180 (to be checked whether
+  the manager answers them to 0x680 as well).
+- Manometer of the heating circuit (Caleffi 0–4 bar, class 1.6 = ±0.06 bar, photo 2026-12-07): about **1.6 bar**,
+  matching HEIZUNGSDRUCK 1.59 bar (0x0674). Green range ~1.5–2.5 bar, red mark at 3 bar (safety valve), red drag
+  pointer ~1.0 bar. With the expansion vessel pre-charge of 1.2 bar the minimum cold fill pressure is ~1.5 bar
+  (pre-charge + 0.3 bar). Possible alert thresholds: warning below 1.3 bar, critical below 1.0 bar, warning above
+  2.5 bar.

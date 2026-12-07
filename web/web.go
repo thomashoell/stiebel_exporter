@@ -93,6 +93,8 @@ var sections = []section{
 		{"return", "Rücklauf", gauge("manager", "stiebel_return_temperature_celsius/manager"), celsius},
 		{"flow_setpoint", "Vorlauf-Soll", gauge("manager", "stiebel_heating_flow_setpoint_celsius"), celsius},
 		{"room_setpoint", "Raum-Soll (Komfort)", gauge("manager", "stiebel_room_comfort_setpoint_celsius"), celsius},
+		{"heating_pressure", "Heizungsdruck", gauge("manager", "stiebel_heating_pressure_bar"), pressure},
+		{"flow_rate", "Volumenstrom", gauge("manager", "stiebel_heating_flow_rate_liters_per_minute"), litersPerMinute},
 	}},
 	{"Warmwasser", []item{
 		{"tank_setpoint", "Soll (wirksam)", (*snapshot).tankSetpoint, celsius},

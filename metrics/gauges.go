@@ -61,6 +61,8 @@ type gauges struct {
 
 	// expansion valve, superheat control and inverter (heat pump analysis menu of the panel, docs/heat-pump-registers.md)
 	compressorCurrent   prometheus.Gauge
+	heatingPressure     prometheus.Gauge
+	flowRate            prometheus.Gauge
 	expansionValve      *prometheus.GaugeVec
 	superheat           *prometheus.GaugeVec
 	bypassValve         prometheus.Gauge
@@ -207,6 +209,18 @@ func newGauges() *gauges {
 			Name:      "last_defrost_duration_seconds",
 			Help:      "Duration of the last defrost (ZEITDAUER_LETZTE_ABTAUUNG); the unit is assumed to be seconds.",
 		}),
+		heatingPressure: prometheus.NewGauge(prometheus.GaugeOpts{
+			Namespace: namespace,
+			Name:      "heating_pressure_bar",
+			Help: "Water pressure of the heating circuit (0x0674 of the manager, panel: Heizungsdruck; matches the " +
+				"manometer).",
+		}),
+		flowRate: prometheus.NewGauge(prometheus.GaugeOpts{
+			Namespace: namespace,
+			Name:      "heating_flow_rate_liters_per_minute",
+			Help: "Volume flow of the heating circuit (0x0673 of the manager, panel: Volumenstrom); the scale " +
+				"(raw / 100) is not yet verified against the panel while the pump runs.",
+		}),
 		compressorCurrent: prometheus.NewGauge(prometheus.GaugeOpts{
 			Namespace: namespace,
 			Name:      "compressor_current_amperes",
@@ -266,6 +280,8 @@ func (g *gauges) collectors() []prometheus.Collector {
 		g.defrosts,
 		g.lastDefrostDuration,
 		g.compressorCurrent,
+		g.heatingPressure,
+		g.flowRate,
 		g.expansionValve,
 		g.superheat,
 		g.bypassValve,
@@ -345,6 +361,11 @@ func newUnits(g *gauges) []*unit {
 		indexSetter{0x0005, set(g.roomComfortSetpoint)},         // RAUMSOLLTEMP_I
 		indexSetter{0x0112, setOperatingMode(g.operatingMode)},  // PROGRAMMSCHALTER
 		indexSetter{0x01D2, setBit(g.hotWaterCharging, 0x4000)}, // PUMPENSTATUS
+	)
+	// heating pressure and volume flow, as the control panel shows them (Info › Anlage › Heizung, 2026-12-07)
+	wpm.add(true,
+		indexSetter{0x0674, setDivided(g.heatingPressure, 100)}, // TEST_OBJEKT_51
+		indexSetter{0x0673, setDivided(g.flowRate, 100)},        // TEST_OBJEKT_50
 	)
 	wpm.add(true, energyIndexes(0x091A, g.electricalPowerConsumed)...) // EL_AUFNAHMELEISTUNG_*
 	wpm.add(false, energyIndexes(0x0922, g.heatProduced, we2)...)      // WAERMEERTRAG_2WE_* (polled from the heater)

@@ -152,6 +152,18 @@ func bar(v float64) (string, string)      { return number(v, 1) + " bar", "" }
 func percent(v float64) (string, string)  { return number(v, 0) + " %", "" }
 func count(v float64) (string, string)    { return number(v, 0), "" }
 
+// pressure formats the heating pressure; outside 1.3–2.5 bar it is a warning (expansion vessel pre-charge 1.2 bar,
+// safety valve 3 bar).
+func pressure(v float64) (string, string) {
+	state := "on"
+	if v < 1.3 || v > 2.5 {
+		state = "warn"
+	}
+	return number(v, 2) + " bar", state
+}
+
+func litersPerMinute(v float64) (string, string) { return number(v, 1) + " l/min", "" }
+
 func energy(wh float64) (string, string) {
 	if wh >= 1e6 {
 		return number(wh/1e6, 2) + " MWh", ""
