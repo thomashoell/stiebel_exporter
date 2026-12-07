@@ -7,12 +7,22 @@ name: Release
 #    Nothing happens if there are only non-releasing commits (docs, ci, chore, ...).
 # 3. GoReleaser attaches the Linux binaries (amd64, arm64, armv7 for daedalus), checksums and SBOMs
 # The archives get build provenance attestations (verify with `gh attestation verify`).
+#
+# Recovery: if semantic-release pushed the release commit and the tag but failed afterwards (e.g. GitHub rejected the
+# push of refs/notes/semantic-release-<version>), a re-run finds nothing new to release. Run the workflow manually with
+# the existing tag instead: it skips CI and semantic-release, creates the missing GitHub release from CHANGELOG.md and
+# attaches the binaries.
 on:
   push:
     branches:
       - main
   # re-run a release attempt manually, e.g. after a failed publish
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (e.g. 3.9.0) to publish and build; empty = normal release run
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -28,6 +38,7 @@ env:
 jobs:
   ci:
     name: CI
+    if: inputs.tag == ''
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
@@ -38,6 +49,7 @@ jobs:
   semantic-release:
     name: Version & GitHub release
     needs: ci
+    if: inputs.tag == ''
     runs-on: ubuntu-latest
     # all writes use the GitHub App token, which may bypass the branch protection of main
     permissions:
@@ -57,7 +69,12 @@ jobs:
   binaries:
     name: Binaries
     needs: semantic-release
-    if: needs.semantic-release.outputs.version != ''
+    # always(): also runs when semantic-release was skipped for a manual run with an existing tag
+    if: >-
+      always() && (
+        (inputs.tag != '' && inputs.tag != null) ||
+        (needs.semantic-release.result == 'success' && needs.semantic-release.outputs.version != '')
+      )
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -66,9 +83,29 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.semantic-release.outputs.version }}
+          ref: ${{ inputs.tag || needs.semantic-release.outputs.version }}
           fetch-depth: 0
           persist-credentials: false
+
+      # manual run with an existing tag: create the GitHub release semantic-release didn't get to, with the section of
+      # the tag from CHANGELOG.md; GoReleaser keeps it (mode: keep-existing) and attaches the files
+      - name: Create the missing GitHub release
+        if: inputs.tag != '' && inputs.tag != null
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "GitHub release $TAG exists"
+            exit 0
+          fi
+          awk -v tag="$TAG" '
+            /^## / { if (found) exit; if (index($0, "[" tag "]")) { found = 1; next } }
+            found
+          ' CHANGELOG.md > release-notes.md
+          test -s release-notes.md || { echo "no section for $TAG in CHANGELOG.md" >&2; exit 1; }
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file release-notes.md
+          rm release-notes.md
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
