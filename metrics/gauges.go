@@ -75,7 +75,7 @@ type gauges struct {
 	fanFrequency           *prometheus.GaugeVec
 	refrigerantTemperature *prometheus.GaugeVec
 	oilSumpTemperature     prometheus.Gauge
-	operatingHours         *prometheus.GaugeVec
+	operatingTime          *prometheus.GaugeVec
 	compressorStarts       prometheus.Gauge
 }
 
@@ -294,10 +294,11 @@ func newGauges() *gauges {
 			Name:      "compressor_oil_sump_temperature_celsius",
 			Help:      "Oil sump temperature of the compressor (0x0A39, panel: Ölsumpftemperatur).",
 		}),
-		operatingHours: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		operatingTime: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Namespace: namespace,
-			Name:      "operating_hours",
-			Help: "Operating hours as counted by the heat pump (panel: Info › Wärmepumpe › Laufzeit) by component " +
+			Name:      "operating_time_seconds",
+			Help: "Operating time as counted by the heat pump in whole hours (panel: Info › Wärmepumpe › Laufzeit), " +
+				"in seconds, by component " +
 				"and mode: compressor heating (0x07FC), hot_water (0x0802), defrost (0x0808); booster_heater " +
 				"stage_1 (NHZ 1, 0x0259), stage_2 (NHZ 2, 0x025A), stage_1_2 (NHZ 1/2, 0x0805).",
 		}, []string{"component", "mode"}),
@@ -343,7 +344,7 @@ func (g *gauges) collectors() []prometheus.Collector {
 		g.fanFrequency,
 		g.refrigerantTemperature,
 		g.oilSumpTemperature,
-		g.operatingHours,
+		g.operatingTime,
 		g.compressorStarts,
 		g.heatingPressure,
 		g.flowRate,
@@ -481,8 +482,9 @@ func newUnits(g *gauges) []*unit {
 	// counters differ from the heat module's own (e.g. 0x0802: 3959 h here and on the panel, 4157 at 0x500).
 	gateway := newUnit("gateway", gatewayID)
 	starts := &splitCounter{g: g.compressorStarts}
-	hours := func(component, mode string) prometheus.Gauge {
-		return g.operatingHours.WithLabelValues(component, mode)
+	// the panel counts whole hours, exported in seconds (base unit); perHour is the decoded value of one hour
+	hours := func(component, mode string, perHour float64) setter {
+		return setDivided(g.operatingTime.WithLabelValues(component, mode), perHour/secondsPerHour)
 	}
 	gateway.add(true,
 		indexSetter{0x06B1, setDivided(g.inverterVoltage, 10)},
@@ -500,16 +502,19 @@ func newUnits(g *gauges) []*unit {
 		indexSetter{0x071C, starts.setHigh}, // thousands
 		indexSetter{0x071D, starts.setLow},
 		// LZ_VERD_1_HEIZBETRIEB is TypeMilVal in the table: the decoded value is the hours / 1000
-		indexSetter{0x07FC, setDivided(hours("compressor", "heating"), 0.001)},
-		indexSetter{0x0802, set(hours("compressor", "hot_water"))},
-		indexSetter{0x0808, set(hours("compressor", "defrost"))},
-		indexSetter{0x0259, set(hours("booster_heater", "stage_1"))},
-		indexSetter{0x025A, set(hours("booster_heater", "stage_2"))},
-		indexSetter{0x0805, set(hours("booster_heater", "stage_1_2"))},
+		indexSetter{0x07FC, hours("compressor", "heating", 0.001)},
+		indexSetter{0x0802, hours("compressor", "hot_water", 1)},
+		indexSetter{0x0808, hours("compressor", "defrost", 1)},
+		indexSetter{0x0259, hours("booster_heater", "stage_1", 1)},
+		indexSetter{0x025A, hours("booster_heater", "stage_2", 1)},
+		indexSetter{0x0805, hours("booster_heater", "stage_1_2", 1)},
 	)
 
 	return []*unit{wpm, heater, manager480, gateway}
 }
+
+// secondsPerHour converts the operating hours of the heat pump to seconds.
+const secondsPerHour = 3600
 
 // gatewayID is the CAN ID of the manager's gateway (see newUnits).
 const gatewayID uint16 = 0x514

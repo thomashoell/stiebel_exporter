@@ -53,7 +53,7 @@ manager's gateway (`0x514`, `unit="gateway"`), from which the control panel read
 | `stiebel_heater_fan_frequency_hertz` | `value` | `actual` (0xC281), `setpoint` (0xC283) (gateway; panel: Ist-/Solldrehzahl Lüfter) |
 | `stiebel_refrigerant_temperature_celsius` | `sensor` | `suction_gas` (0x06D9), `evaporator` (0x07A9), `evaporator_inlet` (0xC2BF) (gateway) |
 | `stiebel_compressor_oil_sump_temperature_celsius` | | 0x0A39 (gateway; panel: Ölsumpftemperatur) |
-| `stiebel_operating_hours` | `component`, `mode` | operating hours as on the panel (Info › Wärmepumpe › Laufzeit, gateway): `compressor` `heating`/`hot_water`/`defrost` (0x07FC/0x0802/0x0808), `booster_heater` `stage_1`/`stage_2`/`stage_1_2` (NHZ 1/2/1/2, 0x0259/0x025A/0x0805) |
+| `stiebel_operating_time_seconds` | `component`, `mode` | operating time as on the panel (Info › Wärmepumpe › Laufzeit, gateway; whole hours, in seconds): `compressor` `heating`/`hot_water`/`defrost` (0x07FC/0x0802/0x0808), `booster_heater` `stage_1`/`stage_2`/`stage_1_2` (NHZ 1/2/1/2, 0x0259/0x025A/0x0805) |
 | `stiebel_compressor_starts` | | compressor starts (gateway, 1000 × 0x071C + 0x071D; panel: Info › Wärmepumpe › Starts) |
 | `stiebel_compressor_current_amperes` | | 0x06B4: current of the compressor motor (panel: Strom Motor) |
 | `stiebel_expansion_valve_opening_percent` | `value` | `actual`: `EXV_OEFFNUNGSGRAD` (0x07CA), `pilot`: `VORSTEUER_OEFFNUNGSGRAD` (0x07F6) |
