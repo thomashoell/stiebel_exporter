@@ -20,6 +20,9 @@ disable the old `wlp_exporter` service before enabling `stiebel_exporter`.
 
 ## Metrics
 
+Values come from the manager (`0x180`, `unit="manager"`), the heat module (`0x500`, `unit="heater"`) and the
+manager's gateway (`0x514`, `unit="gateway"`), from which the control panel reads its menu Info › Wärmepumpe.
+
 | Metric | Labels | Elster indexes |
 |---|---|---|
 | `stiebel_flow_temperature_celsius` | `sensor` | `manager`: `WPVORLAUFIST` (0x01D6), heating circuit, sensor of the manager – the value the heating curve controls; `heat_pump`: `VORLAUFISTTEMP_WP_IWS` (0x0822), sensor inside the heat pump (~0.5 K higher while running, several K lower while the compressor stands still) |
@@ -45,6 +48,13 @@ disable the old `wlp_exporter` service before enabling `stiebel_exporter`.
 | `stiebel_heater_last_defrost_duration_seconds` | | `ZEITDAUER_LETZTE_ABTAUUNG` (0x0807), unit assumed |
 | `stiebel_heating_pressure_bar` | | 0x0674 of the manager: water pressure of the heating circuit (panel: Heizungsdruck) |
 | `stiebel_heating_flow_rate_liters_per_minute` | | 0x0673 of the manager: volume flow of the heating circuit (panel: Volumenstrom) |
+| `stiebel_inverter_voltage_volts`, `stiebel_inverter_input_current_amperes` | | 0x06B1/0x06B2 (gateway): supply voltage and input current of the inverter (panel: Spannung/Strom Inverter); their product is the electrical power of the outdoor unit |
+| `stiebel_compressor_frequency_hertz` | `value` | `actual` (0x06EB), `setpoint` (0x06EC) (gateway; panel: Ist-/Solldrehzahl Verdichter) |
+| `stiebel_heater_fan_frequency_hertz` | `value` | `actual` (0xC281), `setpoint` (0xC283) (gateway; panel: Ist-/Solldrehzahl Lüfter) |
+| `stiebel_refrigerant_temperature_celsius` | `sensor` | `suction_gas` (0x06D9), `evaporator` (0x07A9), `evaporator_inlet` (0xC2BF) (gateway) |
+| `stiebel_compressor_oil_sump_temperature_celsius` | | 0x0A39 (gateway; panel: Ölsumpftemperatur) |
+| `stiebel_operating_hours` | `component`, `mode` | operating hours as on the panel (Info › Wärmepumpe › Laufzeit, gateway): `compressor` `heating`/`hot_water`/`defrost` (0x07FC/0x0802/0x0808), `booster_heater` `stage_1`/`stage_2`/`stage_1_2` (NHZ 1/2/1/2, 0x0259/0x025A/0x0805) |
+| `stiebel_compressor_starts` | | compressor starts (gateway, 1000 × 0x071C + 0x071D; panel: Info › Wärmepumpe › Starts) |
 | `stiebel_compressor_current_amperes` | | 0x06B4: current of the compressor motor (panel: Strom Motor) |
 | `stiebel_expansion_valve_opening_percent` | `value` | `actual`: `EXV_OEFFNUNGSGRAD` (0x07CA), `pilot`: `VORSTEUER_OEFFNUNGSGRAD` (0x07F6) |
 | `stiebel_superheat_kelvin` | `value` | `setpoint`: `SOLLWERT_UEBERHITZUNG` (0x07F3), `actual`: `ISTWERT_UEBERHITZUNG_VERDAMPFER` (0x07F4); meaningless during defrosts |
@@ -88,7 +98,7 @@ The exporter itself exposes `stiebel_exporter_build_info`, `stiebel_exporter_res
 ### Experimental metrics
 
 With `-test-metrics`, the exporter additionally asks the manager (`0x180`, `unit="manager"`, and its second address
-`0x480`), the heat module and `0x514` for
+`0x480`), the heat module and the gateway (`0x514`, `unit="gateway"`) for
 the Elster indexes listed in `metrics/testmetrics.go` and exports every answer as
 
 ```

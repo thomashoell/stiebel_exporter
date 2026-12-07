@@ -67,6 +67,16 @@ type gauges struct {
 	superheat           *prometheus.GaugeVec
 	bypassValve         prometheus.Gauge
 	inverterTemperature *prometheus.GaugeVec
+
+	// process data, operating hours and starts as the panel shows them (Info › Wärmepumpe, read from 0x514)
+	inverterVoltage        prometheus.Gauge
+	inverterInputCurrent   prometheus.Gauge
+	compressorFrequency    *prometheus.GaugeVec
+	fanFrequency           *prometheus.GaugeVec
+	refrigerantTemperature *prometheus.GaugeVec
+	oilSumpTemperature     prometheus.Gauge
+	operatingHours         *prometheus.GaugeVec
+	compressorStarts       prometheus.Gauge
 }
 
 func newGauges() *gauges {
@@ -249,6 +259,54 @@ func newGauges() *gauges {
 				"compressor power stage (0xC1E7), fan_stage = power stage of the fan motor (0xC2C2), housing = air " +
 				"inside the inverter housing (0xC1E6), not the outdoor temperature.",
 		}, []string{"sensor"}),
+		inverterVoltage: prometheus.NewGauge(prometheus.GaugeOpts{
+			Namespace: namespace,
+			Name:      "inverter_voltage_volts",
+			Help:      "Supply voltage of the inverter of the outdoor unit (0x06B1, panel: Spannung Inverter).",
+		}),
+		inverterInputCurrent: prometheus.NewGauge(prometheus.GaugeOpts{
+			Namespace: namespace,
+			Name:      "inverter_input_current_amperes",
+			Help: "Input current of the inverter (0x06B2, panel: Strom Inverter); voltage × input current is the " +
+				"electrical power of the outdoor unit. stiebel_compressor_current_amperes is the motor current.",
+		}),
+		compressorFrequency: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Namespace: namespace,
+			Name:      "compressor_frequency_hertz",
+			Help: "Speed of the compressor as inverter frequency by value: actual (0x06EB, panel: Istdrehzahl " +
+				"Verdichter), setpoint (0x06EC, panel: Solldrehzahl Verdichter).",
+		}, []string{"value"}),
+		fanFrequency: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Namespace: namespace,
+			Subsystem: "heater",
+			Name:      "fan_frequency_hertz",
+			Help: "Speed of the fan by value: actual (0xC281, panel: Istdrehzahl Lüfter), setpoint (0xC283, panel: " +
+				"Solldrehzahl Lüfter).",
+		}, []string{"value"}),
+		refrigerantTemperature: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Namespace: namespace,
+			Name:      "refrigerant_temperature_celsius",
+			Help: "Temperatures in the refrigerant circuit by sensor: suction_gas = suction gas of the compressor " +
+				"(0x06D9), evaporator = evaporator (0x07A9), evaporator_inlet = evaporator inlet (0xC2BF).",
+		}, []string{"sensor"}),
+		oilSumpTemperature: prometheus.NewGauge(prometheus.GaugeOpts{
+			Namespace: namespace,
+			Name:      "compressor_oil_sump_temperature_celsius",
+			Help:      "Oil sump temperature of the compressor (0x0A39, panel: Ölsumpftemperatur).",
+		}),
+		operatingHours: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Namespace: namespace,
+			Name:      "operating_hours",
+			Help: "Operating hours as counted by the heat pump (panel: Info › Wärmepumpe › Laufzeit) by component " +
+				"and mode: compressor heating (0x07FC), hot_water (0x0802), defrost (0x0808); booster_heater " +
+				"stage_1 (NHZ 1, 0x0259), stage_2 (NHZ 2, 0x025A), stage_1_2 (NHZ 1/2, 0x0805).",
+		}, []string{"component", "mode"}),
+		compressorStarts: prometheus.NewGauge(prometheus.GaugeOpts{
+			Namespace: namespace,
+			Name:      "compressor_starts",
+			Help: "Compressor starts as counted by the heat pump (0x071C thousands + 0x071D, panel: Info › " +
+				"Wärmepumpe › Starts).",
+		}),
 	}
 }
 
@@ -279,6 +337,14 @@ func (g *gauges) collectors() []prometheus.Collector {
 		g.defrosts,
 		g.lastDefrostDuration,
 		g.compressorCurrent,
+		g.inverterVoltage,
+		g.inverterInputCurrent,
+		g.compressorFrequency,
+		g.fanFrequency,
+		g.refrigerantTemperature,
+		g.oilSumpTemperature,
+		g.operatingHours,
+		g.compressorStarts,
 		g.heatingPressure,
 		g.flowRate,
 		g.expansionValve,
@@ -410,7 +476,74 @@ func newUnits(g *gauges) []*unit {
 	// 0x480 is the second address of the manager; it is not polled for regular metrics, only for test values
 	manager480 := newUnit("0x480", stiebel.Manager)
 
-	return []*unit{wpm, heater, manager480}
+	// 0x514 is the gateway of the manager the control panel reads the menu Info › Wärmepumpe from: it answers
+	// values the manager polls anyway and forwards the others to the heat module (frame log 2026-12-07). Its
+	// counters differ from the heat module's own (e.g. 0x0802: 3959 h here and on the panel, 4157 at 0x500).
+	gateway := newUnit("gateway", gatewayID)
+	starts := &splitCounter{g: g.compressorStarts}
+	hours := func(component, mode string) prometheus.Gauge {
+		return g.operatingHours.WithLabelValues(component, mode)
+	}
+	gateway.add(true,
+		indexSetter{0x06B1, setDivided(g.inverterVoltage, 10)},
+		indexSetter{0x06B2, setDivided(g.inverterInputCurrent, 10)},
+		indexSetter{0x06EB, set(g.compressorFrequency.WithLabelValues("actual"))},
+		indexSetter{0x06EC, set(g.compressorFrequency.WithLabelValues("setpoint"))},
+		indexSetter{0xC281, set(g.fanFrequency.WithLabelValues("actual"))},
+		indexSetter{0xC283, set(g.fanFrequency.WithLabelValues("setpoint"))},
+		indexSetter{0x06D9, setDivided(g.refrigerantTemperature.WithLabelValues("suction_gas"), 10)},
+		indexSetter{0x07A9, setDivided(g.refrigerantTemperature.WithLabelValues("evaporator"), 10)},
+		indexSetter{0xC2BF, setDivided(g.refrigerantTemperature.WithLabelValues("evaporator_inlet"), 10)},
+		indexSetter{0x0A39, setDivided(g.oilSumpTemperature, 10)},
+	)
+	gateway.add(true,
+		indexSetter{0x071C, starts.setHigh}, // thousands
+		indexSetter{0x071D, starts.setLow},
+		// LZ_VERD_1_HEIZBETRIEB is TypeMilVal in the table: the decoded value is the hours / 1000
+		indexSetter{0x07FC, setDivided(hours("compressor", "heating"), 0.001)},
+		indexSetter{0x0802, set(hours("compressor", "hot_water"))},
+		indexSetter{0x0808, set(hours("compressor", "defrost"))},
+		indexSetter{0x0259, set(hours("booster_heater", "stage_1"))},
+		indexSetter{0x025A, set(hours("booster_heater", "stage_2"))},
+		indexSetter{0x0805, set(hours("booster_heater", "stage_1_2"))},
+	)
+
+	return []*unit{wpm, heater, manager480, gateway}
+}
+
+// gatewayID is the CAN ID of the manager's gateway (see newUnits).
+const gatewayID uint16 = 0x514
+
+// splitCounter combines a counter the heat pump sends in two registers, thousands and the rest. The two are read
+// one after the other, so at a carry (…999 → …000) one of them can be from before and the other from after it.
+// A value is exported when it rises by less than maxCounterStep from the last one; any other value (a drop, or a
+// jump by about 1000) only counts once it is read twice in a row.
+type splitCounter struct {
+	g                prometheus.Gauge
+	high             float64
+	haveHigh         bool
+	last, pending    float64
+	known, isPending bool
+}
+
+// maxCounterStep is the largest plausible rise of a split counter between two polls.
+const maxCounterStep = 100
+
+func (c *splitCounter) setHigh(v float64) {
+	c.high, c.haveHigh = v, true
+}
+
+func (c *splitCounter) setLow(v float64) {
+	if !c.haveHigh {
+		return
+	}
+	v += c.high * 1000
+	if c.known && (v < c.last || v-c.last >= maxCounterStep) && (!c.isPending || c.pending != v) {
+		c.pending, c.isPending = v, true
+		return
+	}
+	c.last, c.known, c.isPending = v, true, false
+	c.g.Set(v)
 }
 
 // setBit sets g to 1 if the bit in mask is set in the 16 bit register value, to 0 otherwise.

@@ -1197,7 +1197,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "round(changes(stiebel_heating_cycle_active[24h]) / 2)",
+          "expr": "delta(stiebel_compressor_starts[24h]) or on () round(changes(stiebel_heating_cycle_active[24h]) / 2)",
           "instant": true,
           "range": false,
           "legendFormat": "Verdichterstarts (24 h)",
@@ -1207,7 +1207,7 @@
       "title": "Verdichterstarts (24 h)",
       "transparent": true,
       "type": "stat",
-      "description": "Starts des Verdichters in den letzten 24 Stunden (Beginn eines Heizzyklus, Abtauungen zählen nicht). Viele kurze Takte belasten den Verdichter."
+      "description": "Verdichterstarts der letzten 24 Stunden aus dem Startzähler der Wärmepumpe (ohne Zähler: aus den Heizzyklen)."
     },
     {
       "datasource": {

@@ -933,7 +933,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Starts des Verdichters je Stunde (Beginn eines Heizzyklus; Abtauungen zählen nicht). Viele kurze Takte belasten den Verdichter.",
+      "description": "Verdichterstarts pro Stunde aus dem Startzähler der Wärmepumpe (stiebel_compressor_starts, alle Starts einschließlich Warmwasser); ohne den Zähler aus den Wechseln von stiebel_heating_cycle_active.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1020,7 +1020,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "round(changes(stiebel_heating_cycle_active[1h]) / 2)",
+          "expr": "delta(stiebel_compressor_starts[1h]) or on () round(changes(stiebel_heating_cycle_active[1h]) / 2)",
           "legendFormat": "Starts",
           "refId": "A",
           "range": true,
@@ -1050,7 +1050,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Verdichterstarts in den letzten 24 Stunden.",
+      "description": "Verdichterstarts der letzten 24 Stunden aus dem Startzähler der Wärmepumpe.",
       "gridPos": {
         "h": 4,
         "w": 4,
@@ -1103,7 +1103,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "round(changes(stiebel_heating_cycle_active[24h]) / 2)",
+          "expr": "delta(stiebel_compressor_starts[24h]) or on () round(changes(stiebel_heating_cycle_active[24h]) / 2)",
           "legendFormat": "Starts (24 h)",
           "refId": "A",
           "instant": true,
@@ -1182,7 +1182,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Geschätzte elektrische Leistung des Verdichters: 3,2 W × Motorstrom [A] × Modulation [%]. Der Faktor stammt aus dem Vergleich mit den Tageszählern des Wärmepumpenmanagers (1.–5.12.2026, ±3 %). Nicht enthalten ist die Grundlast von etwa 22 W; der Heizstab wird nicht erfasst.",
+      "description": "Elektrische Leistung des Außengeräts: Spannung × Eingangsstrom des Inverters (gemessen, Bedienteil: Spannung/Strom Inverter). Zum Vergleich die Schätzung 3,2 W × Motorstrom × Modulation. Der Heizstab ist nicht enthalten.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1239,7 +1239,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Leistung"
+              "options": "Gemessen"
             },
             "properties": [
               {
@@ -1247,6 +1247,39 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "yellow"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Geschätzt"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
                 }
               }
             ]
@@ -1261,7 +1294,7 @@
       },
       "id": 21,
       "type": "timeseries",
-      "title": "Elektrische Leistung (geschätzt)",
+      "title": "Elektrische Leistung",
       "targets": [
         {
           "datasource": {
@@ -1269,9 +1302,20 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "3.2 * stiebel_compressor_current_amperes * on (instance) stiebel_compressor_modulation_percent",
-          "legendFormat": "Leistung",
+          "expr": "stiebel_inverter_voltage_volts * on (instance) stiebel_inverter_input_current_amperes",
+          "legendFormat": "Gemessen",
           "refId": "A",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "3.2 * stiebel_compressor_current_amperes * on (instance) stiebel_compressor_modulation_percent",
+          "legendFormat": "Geschätzt",
+          "refId": "B",
           "range": true
         }
       ],
@@ -2415,12 +2459,187 @@
       }
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Wasserdruck des Heizkreises (links, Bedienteil: Heizungsdruck; Alarm unter 1,3 / 1,0 bar und über 2,5 bar) und Volumenstrom (rechts).",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": 120000,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1.0
+              },
+              {
+                "color": "transparent",
+                "value": 1.3
+              },
+              {
+                "color": "orange",
+                "value": 2.5
+              }
+            ]
+          },
+          "unit": "pressurebar"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Heizungsdruck"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Volumenstrom"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "l/min"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.thresholdsStyle",
+                "value": {
+                  "mode": "off"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 11,
+        "w": 24,
+        "x": 0,
+        "y": 69
+      },
+      "id": 22,
+      "type": "timeseries",
+      "title": "Heizungsdruck und Volumenstrom",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "stiebel_heating_pressure_bar",
+          "legendFormat": "Heizungsdruck",
+          "refId": "A",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "stiebel_heating_flow_rate_liters_per_minute",
+          "legendFormat": "Volumenstrom",
+          "refId": "B",
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "min",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 69
+        "y": 80
       },
       "id": 18,
       "panels": [],
@@ -2438,7 +2657,7 @@
         "h": 11,
         "w": 12,
         "x": 0,
-        "y": 70
+        "y": 81
       },
       "title": "Alter der Daten",
       "description": "Sekunden seit der letzten Antwort je Gerät und seit dem letzten beobachteten Schreibzugriff je Steuerwert. Werte, die nur bei Änderung geschrieben werden (Warmwasser-Anforderung, Zustand), sind naturgemäß älter.",
@@ -2575,7 +2794,7 @@
         "h": 11,
         "w": 12,
         "x": 12,
-        "y": 70
+        "y": 81
       },
       "id": 20,
       "type": "timeseries",

@@ -65,19 +65,14 @@ var testIndexes = []uint16{
 }
 
 // testUnits are the units asked for the test indexes; 0x480 (second address of the manager) is not polled for the
-// regular metrics.
-var testUnits = []string{"manager", "heater", "0x480", "0x100", "0x700", "0x514"}
+// regular metrics. "gateway" is 0x514: the panel reads the heat pump analysis values from it (candump 2026-11-28);
+// a regular unit since 2026-12-07.
+var testUnits = []string{"manager", "heater", "0x480", "0x100", "0x700", "gateway"}
 
 // newTestUnits returns the bus participants that only exist for test metrics: seen on the bus (candump 2026-11-26)
 // but not identified yet – 0x100 reads values from the boiler (probably the FES remote control), 0x700 answers the
 // manager (probably the MFG multi-function group or the outdoor unit). They are named after their CAN ID until they
 // are identified, and they are not asked: they don't answer requests, their responses to others are picked up.
-// newPolledTestUnit returns 0x514: the panel reads the heat pump analysis values from it (candump 2026-11-28), so
-// it answers requests; probably a second address of the heat module.
-func newPolledTestUnit() *unit {
-	return newUnit("0x514", 0x514)
-}
-
 func newTestUnits() []*unit {
 	return []*unit{newUnit("0x100", 0x100), newUnit("0x700", stiebel.Fremdgeraet)}
 }
