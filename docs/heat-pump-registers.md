@@ -698,3 +698,38 @@ Inverter input power at that moment: 224.5 V × 10.5 A = 2.36 kW.
 0x514 and the heat module answer some indexes differently: 0x0807 in minutes (0x514) vs. seconds (0x500), the
 operating hours 0x07FC/0x0802 as on the panel (17149 h / 3959 h) at 0x514 vs. 8475 / 4157 at the heat module (its
 own counters, probably since a replacement). The exporter reads the panel's values from 0x514 (unit "gateway").
+
+### 2026-12-08: First night with 3.10.0 (gateway metrics)
+
+7.12. 13:49 – 8.12. 08:02 CET, outdoor about 1–2 °C, no booster heater, no scrape gaps or publish errors.
+
+- **Counters are consistent:** `stiebel_compressor_starts` +13 = 13 heating cycles; operating time compressor heating
+  +9 h, hot water +1 h (whole hours) against 10.5 h of `stiebel_compressor_running`.
+- **Compressor frequency = modulation:** `stiebel_compressor_frequency_hertz` / `stiebel_compressor_modulation_percent`
+  = 1.00 while running, so the "modulation" (SOLLDREHZAHL_VERDICHTER_2) is the speed in Hz; up to 75 Hz tonight.
+- Fan: 11 Hz ≈ 0.13 × fan speed in %. Heating pressure 1.59–1.94 bar, flow rate 13.6 l/min on average while running
+  (max 22.2). Inverter voltage 220–240 V. Oil sump 45–102 °C.
+- Refrigerant temperatures while running: suction gas 7.1, evaporator 3.3, evaporator inlet 6.5 °C (suction gas −
+  evaporator 3.8 K vs. controlled superheat 6.2 K); at standstill 24–34 °C – the sensors warm up after a stop (heat
+  from the compressor/inverter, refrigerant migration), not meaningful then.
+- **Electrical energy disagrees:** ∫ inverter voltage × input current is 1.6–1.9 × the manager's electricity
+  counter (13:52–23:57: 13.2 vs. 8.3 kWh; 00:05–08:01: 8.3 vs. 4.5 kWh). COP with the counter 4.9 / 5.7, with V × I
+  3.1 / 3.1. The counter, the estimate 3.2 W × current × modulation (fitted to it) and 0x068D (heat module's own
+  power) agree with each other; V × I is apparent power (power factor < 1) and may be a different quantity. A
+  COP of 5–5.7 at 1–2 °C outdoor is implausibly high, ~3 is typical – so the counter (calculated by the manager,
+  not metered) probably underestimates. To be settled with a real meter (heat pump tariff meter, read over a day).
+- The day counters now reset at about 00:03 CET (00:12 before the clock synchronization).
+
+**Check against the house meter (Shelly Pro 3EM, `shelly_meter_power_current_watts`, 30 s):** the heat pump runs on
+phase a. At each compressor stop since 7.12. 13:50 the house power drops by about as much as the estimate
+3.2 W × current × modulation, not by V × I:
+
+- 16 clean stops: drop of 630–940 W at low modulation (estimate 570–1000 W, V × I 1600–2500 W) and 1960–2270 W at
+  high modulation during hot water charges (estimate 1690–1990 W, V × I 1980–2360 W). Drop / estimate: median about
+  1.2 (0.8–1.4, household loads add noise); the drop also contains the circulation pump and the fan.
+- Night 23:30–06:30, house phase a against both: slope 1.30 (r = 0.86) against the estimate, 0.60 (r = 0.68)
+  against V × I.
+
+So **V × I of the inverter is not the electrical power** – at low load it stays at 1.6–2.0 kW while the house meter
+sees well under 1 kW (apparent power with a poor power factor, or another current). The manager's counter (and the
+estimate fitted to it) is the better value, probably about 10–30 % low; the COP is then rather 4–4.7 than 4.9–5.7.
