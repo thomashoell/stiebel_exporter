@@ -2154,6 +2154,64 @@
                 "value": 20
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "heat korrigiert"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Heizen (korrigiert)"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "water korrigiert"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Warmwasser (korrigiert)"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              }
+            ]
           }
         ]
       },
@@ -2201,6 +2259,18 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
+          "expr": "(sum by (component) (avg_over_time(stiebel_heat_produced_watt_hours{time_frame=\"day\"}[$__range])) / (sum by (component) (avg_over_time(stiebel_electrical_power_consumption_watt_hours{time_frame=\"day\"}[$__range])) + sum by (component) (avg_over_time(stiebel_heat_produced_watt_hours{time_frame=\"day\", heat_generator=\"2\"}[$__range])))) * on () group_left () (sum(sum_over_time((3.2 * stiebel_compressor_current_amperes * on (instance) stiebel_compressor_modulation_percent)[$__range:1m])) / sum(sum_over_time((3.44 * stiebel_compressor_current_amperes * on (instance) stiebel_compressor_modulation_percent + on (instance) 168 * stiebel_compressor_running)[$__range:1m])))",
+          "hide": false,
+          "legendFormat": "{{component}} korrigiert",
+          "range": true,
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
           "expr": "avg_over_time(stiebel_outdoor_temperature_celsius[$__rate_interval])",
           "hide": false,
           "legendFormat": "Außentemperatur",
@@ -2210,7 +2280,7 @@
       ],
       "title": "Arbeitszahl",
       "type": "timeseries",
-      "description": "Arbeitszahl (erzeugte Wärme / elektrische Energie inklusive Heizstäbe) aus den Tageswerten, je für Heizen und Warmwasser; Außentemperatur gestrichelt auf der rechten Achse."
+      "description": "Arbeitszahl (erzeugte Wärme / elektrische Energie inklusive Heizstäbe) aus den Tageswerten des WPM, je für Heizen und Warmwasser. Gestrichelt dieselbe Arbeitszahl mit dem Strom, wie ihn der Hauszähler sieht: der WPM-Strom wird mit dem Verhältnis der WPM-Schätzung (3,2 W × Strom × Modulation) zur am Shelly kalibrierten Leistung (3,44 W × Strom × Modulation + 168 W) im Zeitraum korrigiert; der WPM rechnet etwa 20–30 % zu wenig Strom. Die Wärme stammt in beiden Fällen aus dem WPM. Außentemperatur gestrichelt auf der rechten Achse."
     }
   ],
   "preload": false,

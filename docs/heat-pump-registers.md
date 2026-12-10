@@ -733,3 +733,27 @@ phase a. At each compressor stop since 7.12. 13:50 the house power drops by abou
 So **V × I of the inverter is not the electrical power** – at low load it stays at 1.6–2.0 kW while the house meter
 sees well under 1 kW (apparent power with a poor power factor, or another current). The manager's counter (and the
 estimate fitted to it) is the better value, probably about 10–30 % low; the COP is then rather 4–4.7 than 4.9–5.7.
+
+### 2026-12-10: Two more days, electrical power calibrated against the house meter
+
+8./9.12.: outdoor mean 6.1 / 6.4 °C, 16 / 15 compressor starts (16 / 16 heating cycles – one cycle on 9.12. without
+a counted start, not investigated), on 49 / 55 %, 4 / 3 hot water charges, 7 / 7 defrosts, no booster heater, max
+56 Hz, heating pressure 1.59–1.94 bar (no drift), tank 40.8–49.1 °C, oil sump ≤ 98.7 °C, hot gas ≤ 111.6 °C. No scrape
+gaps, no publish errors, no alerts. Manager's counters: 11.8 / 12.1 kWh electricity, 68.1 / 70.6 kWh heat (COP
+5.75 / 5.85); the estimate 3.2 W × I × modulation stays within 3 % of the counter (11.5 / 11.7 kWh).
+
+**Calibration against the Shelly (phase a), 7.12. 13:50 – 10.12. 13:00:** 68 compressor stops, 39 without a defrost
+and with a quiet house (standard deviation of phase a < 150 W before and after). The drop of phase a at the stop:
+
+- drop / estimate: median **1.32** (quartiles 1.20 / 1.36)
+- linear fit: **drop = 3.44 W × I [A] × modulation [%] + 168 W**, r = 0.982 – the offset is the circulation pump,
+  fan and electronics that stop with the compressor
+
+So the heat pump draws about 20–30 % more than the manager's counter says (the counter is calculated, not
+metered): with ~12 h of running a day, 3.44 / 3.2 × 11.6 kWh + 0.168 kW × 12.5 h ≈ 14.5 kWh instead of 11.8–12.1 kWh,
+COP about 4.7–4.9 at 6 °C instead of 5.8 (if the heat counter is right).
+
+**Manager clock:** the real drift is only about −0.25 s/day (−0.3 → −1.0 s since 7.12.). Single samples of
+`stiebel_manager_clock_offset_seconds` drop to −4 … −11 s for one minute about three times a day – the manager
+broadcasts that MINUTE late (bus busy), the next one is on time again. Harmless for `-clock-sync` (60 s threshold);
+the maximum of the last few minute changes would filter it.

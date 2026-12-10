@@ -1182,7 +1182,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Elektrische Leistung des Außengeräts: Spannung × Eingangsstrom des Inverters (gemessen, Bedienteil: Spannung/Strom Inverter). Zum Vergleich die Schätzung 3,2 W × Motorstrom × Modulation. Der Heizstab ist nicht enthalten.",
+      "description": "Elektrische Leistung der Wärmepumpe, kalibriert am Hauszähler (Shelly, Phase a, 39 Verdichterstopps 7.–10.12.2026): 3,44 W × Motorstrom [A] × Modulation [%] + 168 W für Umwälzpumpe, Lüfter und Elektronik, solange der Verdichter läuft. Gestrichelt die Schätzung, die zum Stromzähler des WPM passt (3,2 W × Strom × Modulation) – der WPM rechnet etwa 20–30 % zu wenig. Spannung × Strom des Inverters ist keine Wirkleistung und deshalb nicht dargestellt. Der Heizstab ist nicht enthalten.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1239,7 +1239,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Gemessen"
+              "options": "Kalibriert (Hauszähler)"
             },
             "properties": [
               {
@@ -1254,7 +1254,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Geschätzt"
+              "options": "WPM-Schätzung"
             },
             "properties": [
               {
@@ -1302,8 +1302,8 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "stiebel_inverter_voltage_volts * on (instance) stiebel_inverter_input_current_amperes",
-          "legendFormat": "Gemessen",
+          "expr": "3.44 * stiebel_compressor_current_amperes * on (instance) stiebel_compressor_modulation_percent + on (instance) 168 * stiebel_compressor_running",
+          "legendFormat": "Kalibriert (Hauszähler)",
           "refId": "A",
           "range": true
         },
@@ -1314,7 +1314,7 @@
           },
           "editorMode": "code",
           "expr": "3.2 * stiebel_compressor_current_amperes * on (instance) stiebel_compressor_modulation_percent",
-          "legendFormat": "Geschätzt",
+          "legendFormat": "WPM-Schätzung",
           "refId": "B",
           "range": true
         }
