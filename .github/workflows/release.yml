@@ -61,7 +61,7 @@ jobs:
       # (tag x.y.z, CHANGELOG.md, GitHub release without PR comments)
       - name: Run semantic-release
         id: release
-        uses: dreitier/shared-ci-components/semantic-release@6f67ee127bb4c7bc5bf428b749f38903a9b0f7e5 # v1.5.1
+        uses: dreitier/shared-ci-components/semantic-release@b4a8735b4dab27cc96bfe3897738382d9c037c7d # v1.5.2
         with:
           app-client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
           app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
