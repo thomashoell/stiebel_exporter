@@ -757,3 +757,49 @@ COP about 4.7–4.9 at 6 °C instead of 5.8 (if the heat counter is right).
 `stiebel_manager_clock_offset_seconds` drop to −4 … −11 s for one minute about three times a day – the manager
 broadcasts that MINUTE late (bus busy), the next one is on time again. Harmless for `-clock-sync` (60 s threshold);
 the maximum of the last few minute changes would filter it.
+
+### 2026-12-16: Days 10.–15.12. – the switch integral follows the return temperature
+
+Six days with 3.10.0, outdoor mean 1.9–10.0 °C (min −1.6 °C on 12.12.). Day values of the manager's counters read
+right before the reset (~00:03 CET), calibrated estimate = 3.44 W × I × modulation + 168 W while running:
+
+| Day | Outdoor °C | Starts | On | WW | Defrosts | Electricity WPM kWh | Heat kWh | COP WPM | Calibrated kWh | COP calibrated |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 10.12. | 8.1 | 16 | 56 % | 3 | 6 | 10.4 | 67.1 | 6.5 | 13.4 | 5.0 |
+| 11.12. | 2.7 | 16 | 52 % | 3 | 12 | 14.7 | 73.7 | 5.0 | 17.9 | 4.1 |
+| 12.12. | 1.9 | 14 | 63 % | 3 | 13 | 20.5 | 97.3 | 4.8 | 24.1 | 4.0 |
+| 13.12. | 4.3 | 16 | 68 % | 4 | 11 | 17.9 | 96.6 | 5.4 | 21.3 | 4.5 |
+| 14.12. | 4.1 | 16 | 58 % | 3 | 11 | 16.4 | 84.9 | 5.2 | 19.0 | 4.5 |
+| 15.12. | 10.0 | 14 | 54 % | 3 | 3 | 9.0 | 64.0 | 7.1 | 11.5 | 5.6 |
+
+Starts counter = heating cycles every day. No booster heater, heating pressure 1.59–1.97 bar (no drift), tank
+38.3–49.0 °C, superheat 6.3–7.5 K while running, flow rate 13.5–14.3 l/min while running, oil sump ≤ 103.4 °C, hot gas
+≤ 116.6 °C, inverter ≤ 66.4 °C, no publish errors, no alerts. The WPM estimate 3.2 W × I × modulation stays within
+−5 … +0 % of the counter (slightly lower since 13.12.). The counters' COP of 7.1 on 15.12. (heating alone 7.7 at
+10 °C) is not plausible – another hint that the counters are calculated.
+
+**The switch integral 0x0917 integrates the heating circuit's return temperature, not the flow.** 14.12., 15 s
+samples, 2-minute slope of `stiebel_compressor_switch_integral` without hot water/defrost/reset samples, against
+the deviation from `stiebel_heating_flow_setpoint_celsius` (HILFSKESSELSOLL 0x01D7):
+
+- running (n = 2740): slope vs. return − set point r = **0.963**, ≈ **10.2 per K and minute**, intercept ≈ 0;
+  vs. flow − set point only r = 0.19
+- standing (n = 2264): weak against both (return 0.22, flow 0.49), falls by roughly 30 per minute – the return
+  sensor is not representative without flow; the standing rule is still open
+- modulation while running vs. return − set point r = −0.54 (colder return → higher modulation)
+
+So the manager controls the return sensor (T(Puffer) on X2, used as heating return because there is no buffer tank)
+to the heating-curve value: the "flow set point" 0x01D7/0x0002 acts as a **return set point** here. ±1000 at
+~10 per K·min means e.g. 2 K for ~50 min. This also explains the integral falling while the compressor already runs
+after a hot water charge.
+
+**First 100 Hz run:** 12.12. 05:51–06:00 UTC (outdoor −0.9 °C), the first heating start after a hot water charge
+(integral at −108 instead of −1000, as known). The cold return pushed the integral further down to −487 and the
+compressor ran 98–100 % (100 Hz, 12.3 A, low pressure 4.45 bar), defrosted after 12 min and continued at 86 → 48 %.
+Highest value before: 75 Hz. Hourly maxima that night 84–100 %.
+
+**Exporter stalls on daedalus:** scrape duration > 5 s and single `up = 0` at 10.12. 01:15, 11.12. 01:04–01:09,
+12.12. 13:44 (11.4 s), 15.12. 01:19 UTC, each with a load spike on the Pi (node_load1 4–7). The clock offset outlier
+of −45 s at 12.12. 13:45 is the same stall (MINUTE broadcast processed late), not the manager. Night spikes around
+02:00–02:20 CET look like a timer job on the Pi (not yet identified – check the journal of daedalus in Loki).
+Manager clock: daily maximum offset −0.7 → −2.0 s from 10. to 15.12. (drift ≈ −0.25 s/day, unchanged).
