@@ -800,6 +800,13 @@ Highest value before: 75 Hz. Hourly maxima that night 84–100 %.
 
 **Exporter stalls on daedalus:** scrape duration > 5 s and single `up = 0` at 10.12. 01:15, 11.12. 01:04–01:09,
 12.12. 13:44 (11.4 s), 15.12. 01:19 UTC, each with a load spike on the Pi (node_load1 4–7). The clock offset outlier
-of −45 s at 12.12. 13:45 is the same stall (MINUTE broadcast processed late), not the manager. Night spikes around
-02:00–02:20 CET look like a timer job on the Pi (not yet identified – check the journal of daedalus in Loki).
+of −45 s at 12.12. 13:45 is the same stall (MINUTE broadcast processed late), not the manager. Cause (journal of daedalus
+in Loki): **unattended-upgrades**. apt-daily-upgrade.service runs nightly ~01:00–01:17 UTC, apt-daily.service at
+random times (12.12. 13:42). Stalls only on days where packages were actually installed (10.12. dbus, 11.12. libc/
+firmware-brcm80211/wpa_supplicant – WLAN dropped while wpa_supplicant restarted, 15.12. network-manager – NM
+restarted) or apt-daily ran together with a brcmfmac SDIO timeout (12.12. 13:43); quiet on 13./14./16.12. On 10.12.
+unattended-upgrades scheduled a reboot for 01:20:11 UTC (boot units in the journal right after). Side finding:
+apt's wait-online step times out after 30 s on every run – networkd is active on purpose (role socketcan: it
+configures only can0, RequiredForOnline=no), so apt calls systemd-networkd-wait-online, which never sees an
+"online" link. Harmless (30 s delay), not a cause of the stalls.
 Manager clock: daily maximum offset −0.7 → −2.0 s from 10. to 15.12. (drift ≈ −0.25 s/day, unchanged).
