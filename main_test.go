@@ -44,6 +44,12 @@ func TestParseFlags(t *testing.T) {
 		t.Errorf("unexpected test metric config: %+v", cfg)
 	}
 
+	if cfg.senderID != stiebel.PC {
+		t.Errorf("sender ID 0x%X by default, want 0x680", cfg.senderID)
+	}
+	if cfg, err := parseFlags([]string{"-sender-id", "0x6A1"}, io.Discard); err != nil || cfg.senderID != 0x6A1 {
+		t.Errorf("-sender-id 0x6A1: 0x%X, %v", cfg.senderID, err)
+	}
 	if cfg.clockSync {
 		t.Error("-clock-sync is on by default")
 	}
@@ -63,6 +69,8 @@ func TestParseFlags(t *testing.T) {
 		{"-test-interval", "0s"},
 		{"-log-level", "verbose"},
 		{"-write-receiver", "0x500"},
+		{"-sender-id", "0x500"},
+		{"-sender-id", "0x700"},
 		{"-manager-timezone", "Mars/Olympus"},
 		{"-manager-timezone", ""},
 		{"-unknown"},
@@ -149,7 +157,7 @@ func TestServe(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	cfg := config{interval: time.Hour}
+	cfg := config{interval: time.Hour, senderID: stiebel.PC}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
 	done := make(chan error, 1)
@@ -204,7 +212,7 @@ func TestServeFailsWhenBusCloses(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		done <- serve(context.Background(), config{interval: time.Hour}, slog.New(slog.NewTextHandler(io.Discard, nil)), bus, ln)
+		done <- serve(context.Background(), config{interval: time.Hour, senderID: stiebel.PC}, slog.New(slog.NewTextHandler(io.Discard, nil)), bus, ln)
 	}()
 
 	_ = iface.Close()

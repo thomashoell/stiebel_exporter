@@ -47,6 +47,7 @@ func operatingModeCode(name string) (uint16, error) {
 // once, so it can be shared by the web UI; writes run one at a time.
 type modeWriter struct {
 	bus      stiebel.Publisher
+	sender   uint16
 	receiver uint16
 	settle   time.Duration
 	timeout  time.Duration
@@ -55,9 +56,11 @@ type modeWriter struct {
 	values   chan uint16
 }
 
-func newModeWriter(bus writeBus, receiver uint16, settle, timeout time.Duration, logger *slog.Logger) *modeWriter {
+func newModeWriter(bus writeBus, sender, receiver uint16, settle, timeout time.Duration, logger *slog.Logger,
+) *modeWriter {
 	w := &modeWriter{
 		bus:      bus,
+		sender:   sender,
 		receiver: receiver,
 		settle:   settle,
 		timeout:  timeout,
@@ -88,7 +91,7 @@ func (w *modeWriter) read(ctx context.Context) (uint16, error) {
 	for len(w.values) > 0 {
 		<-w.values
 	}
-	if err := w.bus.Publish(stiebel.RequestFrame(stiebel.PC, w.receiver, programSwitch)); err != nil {
+	if err := w.bus.Publish(stiebel.RequestFrame(w.sender, w.receiver, programSwitch)); err != nil {
 		return 0, err
 	}
 	select {
@@ -126,7 +129,7 @@ func (w *modeWriter) set(ctx context.Context, name string) (modeResult, error) {
 	}
 	res.before = &before
 
-	if err := w.bus.Publish(stiebel.WriteFrame(stiebel.PC, w.receiver, programSwitch, code)); err != nil {
+	if err := w.bus.Publish(stiebel.WriteFrame(w.sender, w.receiver, programSwitch, code)); err != nil {
 		return res, fmt.Errorf("write: %w", err)
 	}
 	w.logger.Info("operating mode written", "mode", name, "before", describeMode(before),
@@ -169,18 +172,18 @@ func describeMode(v uint16) string {
 
 // setOperatingMode writes the operating mode once and prints the frame and the modes before and after. With
 // dryRun, it only prints the frame. The bus must be connected (receiving) unless dryRun is set.
-func setOperatingMode(ctx context.Context, out io.Writer, logger *slog.Logger, bus writeBus, receiver uint16,
+func setOperatingMode(ctx context.Context, out io.Writer, logger *slog.Logger, bus writeBus, sender, receiver uint16,
 	name string, dryRun bool, settle, timeout time.Duration,
 ) error {
 	code, err := operatingModeCode(name)
 	if err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintf(out, "write: %s\n", stiebel.FormatFrame(stiebel.WriteFrame(stiebel.PC, receiver, programSwitch, code)))
+	_, _ = fmt.Fprintf(out, "write: %s\n", stiebel.FormatFrame(stiebel.WriteFrame(sender, receiver, programSwitch, code)))
 	if dryRun {
 		return nil
 	}
-	res, err := newModeWriter(bus, receiver, settle, timeout, logger).set(ctx, name)
+	res, err := newModeWriter(bus, sender, receiver, settle, timeout, logger).set(ctx, name)
 	if res.before != nil {
 		_, _ = fmt.Fprintf(out, "before: %s\n", describeMode(*res.before))
 	}
@@ -193,7 +196,7 @@ func setOperatingMode(ctx context.Context, out io.Writer, logger *slog.Logger, b
 // runSetOperatingMode opens the CAN interface and sets the operating mode once.
 func runSetOperatingMode(ctx context.Context, cfg config, out io.Writer, logger *slog.Logger) error {
 	if cfg.dryRun {
-		return setOperatingMode(ctx, out, logger, nil, cfg.writeReceiver, cfg.setOperatingMode, true, 0, 0)
+		return setOperatingMode(ctx, out, logger, nil, cfg.senderID, cfg.writeReceiver, cfg.setOperatingMode, true, 0, 0)
 	}
 	bus, err := can.NewBusForInterfaceWithName(cfg.device)
 	if err != nil {
@@ -201,6 +204,6 @@ func runSetOperatingMode(ctx context.Context, cfg config, out io.Writer, logger 
 	}
 	go func() { _ = bus.ConnectAndPublish() }()
 	defer func() { _ = bus.Disconnect() }()
-	return setOperatingMode(ctx, out, logger, bus, cfg.writeReceiver, cfg.setOperatingMode, false,
+	return setOperatingMode(ctx, out, logger, bus, cfg.senderID, cfg.writeReceiver, cfg.setOperatingMode, false,
 		3*time.Second, 5*time.Second)
 }

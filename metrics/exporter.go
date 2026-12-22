@@ -32,6 +32,8 @@ type Exporter struct {
 	controls *controls
 	clock    *managerClock
 	units    []*unit
+	// sender is the CAN ID the requests are sent with; responses addressed to it are the exporter's
+	sender uint16
 	// requestGap and publishBackoff are fields so tests can shorten them
 	requestGap     time.Duration
 	publishBackoff time.Duration
@@ -55,6 +57,13 @@ func WithTestMetrics(interval time.Duration) Option {
 	}
 }
 
+// WithSenderID sets the CAN ID the exporter sends its requests with (default stiebel.PC, 0x680).
+func WithSenderID(id uint16) Option {
+	return func(e *Exporter) {
+		e.sender = id
+	}
+}
+
 // WithManagerLocation sets the time zone of the manager's clock for stiebel_manager_clock_offset_seconds; the
 // default is the local time zone. A nil location is ignored.
 func WithManagerLocation(loc *time.Location) Option {
@@ -73,6 +82,7 @@ func New(reg prometheus.Registerer, bus stiebel.Publisher, logger *slog.Logger, 
 		logger:         logger,
 		gauges:         g,
 		controls:       newControls(),
+		sender:         stiebel.PC,
 		clock:          newManagerClock(),
 		units:          newUnits(g),
 		requestGap:     requestGap,
@@ -175,7 +185,7 @@ func (e *Exporter) HandleFrame(frm can.Frame) {
 	// The same index can answer differently depending on who asks: the heat module reports SOFTWARE_NUMMER 446 to
 	// the exporter and 70 to the manager, which polls it every 10 s (candump 2026-11-28). Indexes the exporter
 	// requests itself therefore only take the answers addressed to it; others are still picked up passively.
-	if msg.Receiver != stiebel.PC && u.requests(msg.Index) {
+	if msg.Receiver != e.sender && u.requests(msg.Index) {
 		logger.Debug("ignoring response to another participant", "receiver", fmt.Sprintf("0x%03X", msg.Receiver))
 		return
 	}
@@ -244,7 +254,7 @@ func (e *Exporter) poll(ctx context.Context, indexes func(*unit) []uint16) {
 
 // request publishes a request frame, retrying with an increasing delay if that fails.
 func (e *Exporter) request(ctx context.Context, receiver uint16, index uint16) error {
-	frm := stiebel.RequestFrame(stiebel.PC, receiver, index)
+	frm := stiebel.RequestFrame(e.sender, receiver, index)
 
 	err := e.bus.Publish(frm)
 	for retry := 1; err != nil && retry <= publishRetries; retry++ {

@@ -23,6 +23,7 @@ const clockWriteGap = 50 * time.Millisecond
 // clockSyncer writes the system time to receiver. Only one synchronization is scheduled at a time.
 type clockSyncer struct {
 	bus      stiebel.Publisher
+	sender   uint16
 	receiver uint16
 	// loc is the time zone of the manager's clock
 	loc *time.Location
@@ -36,7 +37,7 @@ type clockSyncer struct {
 }
 
 // newClockSyncer returns a clockSyncer whose scheduled writes are dropped when ctx is canceled.
-func newClockSyncer(ctx context.Context, bus stiebel.Publisher, receiver uint16, loc *time.Location,
+func newClockSyncer(ctx context.Context, bus stiebel.Publisher, sender, receiver uint16, loc *time.Location,
 	offset func() (time.Duration, bool), logger *slog.Logger,
 ) *clockSyncer {
 	if loc == nil {
@@ -44,6 +45,7 @@ func newClockSyncer(ctx context.Context, bus stiebel.Publisher, receiver uint16,
 	}
 	return &clockSyncer{
 		bus:      bus,
+		sender:   sender,
 		receiver: receiver,
 		loc:      loc,
 		offset:   offset,
@@ -99,7 +101,7 @@ func (s *clockSyncer) write(at time.Time) error {
 		if i > 0 && !s.wait(clockWriteGap) {
 			return context.Canceled
 		}
-		frm := stiebel.WriteFrame(stiebel.PC, s.receiver, w.Index, w.Raw)
+		frm := stiebel.WriteFrame(s.sender, s.receiver, w.Index, w.Raw)
 		if err := s.bus.Publish(frm); err != nil {
 			return fmt.Errorf("write %s: %w", stiebel.FormatFrame(frm), err)
 		}

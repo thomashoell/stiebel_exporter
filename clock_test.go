@@ -42,6 +42,7 @@ func testClockSyncer(bus stiebel.Publisher, now time.Time, offset time.Duration,
 	waited := make(chan time.Duration, 8)
 	return &clockSyncer{
 		bus:      bus,
+		sender:   stiebel.PC,
 		receiver: stiebel.Manager,
 		loc:      now.Location(),
 		offset:   func() (time.Duration, bool) { return offset, known },
