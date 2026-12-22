@@ -157,7 +157,7 @@ func TestServe(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	cfg := config{interval: time.Hour}
+	cfg := config{interval: time.Hour, senderID: stiebel.PC}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
 	done := make(chan error, 1)
@@ -212,7 +212,7 @@ func TestServeFailsWhenBusCloses(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		done <- serve(context.Background(), config{interval: time.Hour}, slog.New(slog.NewTextHandler(io.Discard, nil)), bus, ln)
+		done <- serve(context.Background(), config{interval: time.Hour, senderID: stiebel.PC}, slog.New(slog.NewTextHandler(io.Discard, nil)), bus, ln)
 	}()
 
 	_ = iface.Close()
