@@ -62,7 +62,7 @@ func TestParseMessageTooShort(t *testing.T) {
 }
 
 func TestReceiverRoundTrip(t *testing.T) {
-	for _, id := range []uint16{Direkt, Kessel, Atez, Bedienmodul, Bedienmodul + 3, Manager, Heizmodul, PC, PC + 1, DCFModul} {
+	for _, id := range []uint16{Direkt, Kessel, Atez, Bedienmodul, Bedienmodul + 3, Manager, Heizmodul, PC, PC + 1, 0x6A1, 0x6A2, 0x7FF, DCFModul} {
 		for _, typ := range []byte{Write, Read, Response, SystemRespond} {
 			b := make([]byte, 2)
 			EncodeReceiver(b, id, typ)
@@ -244,5 +244,12 @@ func TestResponseData(t *testing.T) {
 
 	if _, err := ResponseData(PC, Reading(0x0931), "39"); err == nil {
 		t.Error("expected an error for an invalid value")
+	}
+}
+
+// The manager answers a request of 0x6A1 with D2 21 (frame log 2026-12-22).
+func TestReceiverIDAbove0x1F(t *testing.T) {
+	if got := ReceiverID([]byte{0xD2, 0x21}); got != 0x6A1 {
+		t.Errorf("ReceiverID(D2 21) = 0x%X, want 0x6A1", got)
 	}
 }

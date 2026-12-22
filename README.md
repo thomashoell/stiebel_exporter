@@ -136,6 +136,7 @@ stiebel_exporter [-device can0] [-listen :9000] [-interval 10s] [-log-level info
 | `-test-interval` | `1m` | interval between two polls of the experimental values |
 | `-clock-sync` | `false` | set the manager's clock to the system clock whenever it is off by more than a minute, see below |
 | `-manager-timezone` | `Local` | time zone of the manager's clock (IANA name, e.g. `Europe/Berlin`); `Local` is the time zone of the host |
+| `-sender-id` | `0x680` | CAN ID the exporter sends with (`0x680`–`0x6FF`). A component inside the heat pump also uses `0x680` (a bus configuration frame every 8 minutes); manager, heat module and gateway answer `0x6A1` as well |
 | `-version` | | print the version and exit |
 
 The CAN interface has to be up before the exporter starts. The exporter exits with a non-zero status if the

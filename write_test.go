@@ -57,7 +57,7 @@ var discard = slog.New(slog.NewTextHandler(io.Discard, nil))
 func TestSetOperatingMode(t *testing.T) {
 	hp := &fakeHeatPump{mode: 0x0300}
 	var out bytes.Buffer
-	err := setOperatingMode(context.Background(), &out, discard, hp, stiebel.Kessel, "Eco-Betrieb", false,
+	err := setOperatingMode(context.Background(), &out, discard, hp, stiebel.PC, stiebel.Kessel, "Eco-Betrieb", false,
 		time.Millisecond, time.Second)
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +74,7 @@ func TestSetOperatingMode(t *testing.T) {
 
 func TestSetOperatingModeNotTaken(t *testing.T) {
 	hp := &fakeHeatPump{mode: 0x0300, readOnly: true}
-	err := setOperatingMode(context.Background(), io.Discard, discard, hp, stiebel.Kessel, "Eco-Betrieb", false,
+	err := setOperatingMode(context.Background(), io.Discard, discard, hp, stiebel.PC, stiebel.Kessel, "Eco-Betrieb", false,
 		time.Millisecond, time.Second)
 	if err == nil || !strings.Contains(err.Error(), "did not take") {
 		t.Errorf("expected an error, got %v", err)
@@ -83,7 +83,7 @@ func TestSetOperatingModeNotTaken(t *testing.T) {
 
 func TestSetOperatingModeDryRun(t *testing.T) {
 	var out bytes.Buffer
-	if err := setOperatingMode(context.Background(), &out, discard, nil, stiebel.Kessel, "Eco-Betrieb", true, 0, 0); err != nil {
+	if err := setOperatingMode(context.Background(), &out, discard, nil, stiebel.PC, stiebel.Kessel, "Eco-Betrieb", true, 0, 0); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "write: ") {
@@ -101,7 +101,7 @@ func TestSetOperatingModeRejectsNotbetrieb(t *testing.T) {
 
 func TestSetOperatingModeNoResponse(t *testing.T) {
 	hp := &silentBus{}
-	err := setOperatingMode(context.Background(), io.Discard, discard, hp, stiebel.Kessel, "Eco-Betrieb", false,
+	err := setOperatingMode(context.Background(), io.Discard, discard, hp, stiebel.PC, stiebel.Kessel, "Eco-Betrieb", false,
 		time.Millisecond, 10*time.Millisecond)
 	if err == nil || !strings.Contains(err.Error(), "no response") {
 		t.Errorf("expected no response, got %v", err)
@@ -118,7 +118,7 @@ func (b *silentBus) Publish(can.Frame) error       { b.published++; return nil }
 
 func TestModeWriterSetOperatingMode(t *testing.T) {
 	hp := &fakeHeatPump{mode: 0x0300}
-	w := newModeWriter(hp, stiebel.Manager, time.Millisecond, time.Second, discard)
+	w := newModeWriter(hp, stiebel.PC, stiebel.Manager, time.Millisecond, time.Second, discard)
 	for _, name := range []string{"Eco-Betrieb", "Komfortbetrieb"} {
 		got, err := w.SetOperatingMode(context.Background(), name)
 		if err != nil || got != name {
@@ -134,7 +134,7 @@ func TestModeWriterSetOperatingMode(t *testing.T) {
 }
 
 func TestModeWriterWaitsForRunningWrite(t *testing.T) {
-	w := newModeWriter(&silentBus{}, stiebel.Manager, time.Millisecond, time.Second, discard)
+	w := newModeWriter(&silentBus{}, stiebel.PC, stiebel.Manager, time.Millisecond, time.Second, discard)
 	w.busy <- struct{}{} // a write is running
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
 	defer cancel()

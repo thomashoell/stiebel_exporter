@@ -110,15 +110,16 @@ func ParseMessage(data []byte) (Message, error) {
 	return msg, nil
 }
 
-// ReceiverID returns the CAN ID of the receiver encoded in the first two data bytes.
+// ReceiverID returns the CAN ID of the receiver encoded in the first two data bytes: the high nibble of the first
+// byte holds bits 7–10, the low 7 bits of the second byte bits 0–6 (e.g. D2 21 = response to 0x6A1).
 func ReceiverID(b []byte) uint16 {
-	return uint16(b[0]&0xF0)<<3 + uint16(b[1]&0x1F)
+	return uint16(b[0]&0xF0)<<3 + uint16(b[1]&0x7F)
 }
 
 // EncodeReceiver writes the receiver CAN ID and the message type into the first two bytes of b.
 func EncodeReceiver(b []byte, receiver uint16, messageType byte) {
 	b[0] = byte(receiver>>3&0xF0) | messageType&0x0F
-	b[1] = byte(receiver & 0x1F)
+	b[1] = byte(receiver & 0x7F)
 }
 
 // EncodeIndex writes the Elster index into b and returns the offset of the value bytes.

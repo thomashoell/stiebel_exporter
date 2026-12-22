@@ -558,3 +558,33 @@ func TestCompressorStarts(t *testing.T) {
 		t.Errorf("starts = %v after a reset, want 3", v)
 	}
 }
+
+// With another sender ID the requests go out with it, and only the responses addressed to it count for indexes the
+// exporter polls (the manager answers 0x6A1 with D2 21, frame log 2026-12-22).
+func TestSenderID(t *testing.T) {
+	bus := &fakeBus{}
+	reg := prometheus.NewRegistry()
+	e, err := New(reg, bus, slog.New(slog.NewTextHandler(io.Discard, nil)), WithSenderID(0x6A1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.requestGap = 0
+	e.Poll(context.Background())
+	if len(bus.frames) == 0 {
+		t.Fatal("no requests")
+	}
+	for _, frm := range bus.frames {
+		if frm.ID != 0x6A1 {
+			t.Fatalf("request sent with ID 0x%X, want 0x6A1", frm.ID)
+		}
+	}
+
+	e.HandleFrame(responseTo(stiebel.PC, stiebel.Kessel, 0x000C, 50)) // to 0x680: not ours
+	if v := testutil.ToFloat64(e.gauges.outdoorTemperature); v != 0 {
+		t.Errorf("outdoor temperature %v from a response to 0x680", v)
+	}
+	e.HandleFrame(responseTo(0x6A1, stiebel.Kessel, 0x000C, 47))
+	if v := testutil.ToFloat64(e.gauges.outdoorTemperature); v != 4.7 {
+		t.Errorf("outdoor temperature %v, want 4.7", v)
+	}
+}

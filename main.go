@@ -47,6 +47,7 @@ type config struct {
 	writeReceiver    uint16
 	dryRun           bool
 	webWrite         bool
+	senderID         uint16 // CAN ID the exporter sends with
 	clockSync        bool
 	logFrames        bool
 	// managerLocation is the time zone of the manager's clock
@@ -82,6 +83,10 @@ func parseFlags(args []string, output io.Writer) (config, error) {
 		"time zone of the manager's clock (IANA name, e.g. Europe/Berlin), for stiebel_manager_clock_offset_seconds "+
 			"and setting the clock; Local is the time zone of this host")
 
+	sender := fs.Uint("sender-id", uint(stiebel.PC),
+		"CAN ID the exporter sends its requests and writes with (0x680–0x6FF, the PC/ComfortSoft addresses); "+
+			"an internal component of the heat pump also uses 0x680")
+
 	if err := fs.Parse(args); err != nil {
 		return cfg, err
 	}
@@ -98,6 +103,10 @@ func parseFlags(args []string, output io.Writer) (config, error) {
 		return cfg, fmt.Errorf("write receiver must be 0x180 or 0x480, got 0x%X", *receiver)
 	}
 	cfg.writeReceiver = uint16(*receiver)
+	if *sender < 0x680 || *sender > 0x6FF {
+		return cfg, fmt.Errorf("sender ID must be within 0x680–0x6FF, got 0x%X", *sender)
+	}
+	cfg.senderID = uint16(*sender)
 	loc, err := time.LoadLocation(*timezone)
 	if err != nil || *timezone == "" {
 		return cfg, fmt.Errorf("manager time zone %q is not a known time zone", *timezone)
@@ -165,7 +174,7 @@ func serve(ctx context.Context, cfg config, logger *slog.Logger, bus *can.Bus, l
 		buildInfo(),
 	)
 
-	opts := []metrics.Option{metrics.WithManagerLocation(cfg.managerLocation)}
+	opts := []metrics.Option{metrics.WithManagerLocation(cfg.managerLocation), metrics.WithSenderID(cfg.senderID)}
 	if cfg.testMetrics {
 		opts = append(opts, metrics.WithTestMetrics(cfg.testInterval))
 		logger.Info("experimental test metrics enabled", "interval", cfg.testInterval)
@@ -187,7 +196,8 @@ func serve(ctx context.Context, cfg config, logger *slog.Logger, bus *can.Bus, l
 	var clock web.ClockSetter
 	var syncer *clockSyncer
 	if cfg.webWrite || cfg.clockSync {
-		syncer = newClockSyncer(ctx, bus, cfg.writeReceiver, cfg.managerLocation, exporter.ManagerClockOffset, logger)
+		syncer = newClockSyncer(ctx, bus, cfg.senderID, cfg.writeReceiver, cfg.managerLocation,
+			exporter.ManagerClockOffset, logger)
 	}
 	if cfg.clockSync {
 		watcher := newClockWatcher(syncer.SyncClock, func() (time.Duration, time.Time, bool) {
@@ -199,7 +209,7 @@ func serve(ctx context.Context, cfg config, logger *slog.Logger, bus *can.Bus, l
 			"receiver", fmt.Sprintf("0x%03X", cfg.writeReceiver), "timezone", cfg.managerLocation.String())
 	}
 	if cfg.webWrite {
-		setter = newModeWriter(bus, cfg.writeReceiver, 3*time.Second, 3*time.Second, logger)
+		setter = newModeWriter(bus, cfg.senderID, cfg.writeReceiver, 3*time.Second, 3*time.Second, logger)
 		clock = syncer
 		logger.Warn("the web UI can change the operating mode and set the manager's clock, without authentication",
 			"receiver", fmt.Sprintf("0x%03X", cfg.writeReceiver))

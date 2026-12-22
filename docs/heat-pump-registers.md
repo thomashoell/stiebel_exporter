@@ -810,3 +810,64 @@ apt's wait-online step times out after 30 s on every run – networkd is active 
 configures only can0, RequiredForOnline=no), so apt calls systemd-networkd-wait-online, which never sees an
 "online" link. Harmless (30 s delay), not a cause of the stalls.
 Manager clock: daily maximum offset −0.7 → −2.0 s from 10. to 15.12. (drift ≈ −0.25 s/day, unchanged).
+
+### 2026-12-22: Twelve days (10.–21.12.)
+
+| Day | Outdoor avg / min | Starts | On | Defrosts | Hot water | WPM electricity | Calibrated | Heat | COP WPM / calibrated | Max Hz |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 10.12. | 8.1 / 4.5 °C | 16 | 56 % | 6 | 3 | 10.4 kWh | 13.4 kWh | 67.1 kWh | 6.5 / 5.0 | 56 |
+| 11.12. | 2.7 / 0.2 °C | 16 | 53 % | 12 | 3 | 14.7 kWh | 17.9 kWh | 73.7 kWh | 5.0 / 4.1 | 69 |
+| 12.12. | 2.0 / −1.6 °C | 14 | 63 % | 13 | 3 | 20.5 kWh | 24.1 kWh | 97.2 kWh | 4.8 / 4.0 | 100 |
+| 13.12. | 4.3 / 1.9 °C | 16 | 68 % | 11 | 4 | 17.9 kWh | 21.3 kWh | 96.6 kWh | 5.4 / 4.5 | 73 |
+| 14.12. | 4.1 / 1.8 °C | 16 | 58 % | 11 | 3 | 16.4 kWh | 19.0 kWh | 84.9 kWh | 5.2 / 4.5 | 68 |
+| 15.12. | 10.0 / 7.5 °C | 14 | 54 % | 3 | 3 | 9.0 kWh | 11.5 kWh | 64.0 kWh | 7.1 / 5.6 | 51 |
+| 16.12. | 8.7 / 5.4 °C | 12 | 71 % | 5 | 2 | 11.5 kWh | 14.9 kWh | 78.7 kWh | 6.9 / 5.3 | 52 |
+| 17.12. | 6.5 / 4.2 °C | 15 | 67 % | 6 | 4 | 14.2 kWh | 17.6 kWh | 85.6 kWh | 6.0 / 4.9 | 55 |
+| 18.12. | 5.7 / 3.1 °C | 15 | 63 % | 8 | 3 | 14.1 kWh | 17.0 kWh | 80.3 kWh | 5.7 / 4.7 | 61 |
+| 19.12. | 5.5 / 3.0 °C | 13 | 60 % | 8 | 3 | 14.2 kWh | 16.5 kWh | 80.8 kWh | 5.7 / 4.9 | 61 |
+| 20.12. | 5.9 / 4.3 °C | 15 | 65 % | 9 | 3 | 14.8 kWh | 18.1 kWh | 84.5 kWh | 5.7 / 4.7 | 58 |
+| 21.12. | 4.7 / 2.5 °C | 16 | 64 % | 10 | 4 | 16.7 kWh | 19.4 kWh | 88.9 kWh | 5.3 / 4.6 | 71 |
+
+No booster heater, no scrape gaps, no alerts; heating pressure 1.59–1.97 bar without drift. "Calibrated" =
+∫ (3.44 W × I × modulation + 168 W while running): 16–30 % above the WPM counter, the most on mild days (the fixed
+168 W weigh more). The compressor reached 100 Hz (full speed) only on 12.12. at −1.6 °C.
+
+Calibration rechecked on 149 clean stops 10.–22.12.: fit 3.65 W × I × modulation + 105 W (r = 0.971); the model
+3.44 W / 168 W has a mean residual of −5 W (standard deviation 150 W, household noise) – it stays.
+
+### 2026-12-22: Bus participants and the remaining 0x700 registers
+
+**The bus is stable:** the frame log of the last 24 h has the same 406 sender/receiver/type/index combinations as
+on 15.12. – nothing new, nothing gone. (Loki keeps about two weeks.)
+
+**Participants:**
+
+- **0x380 does not exist:** the heat module writes the modulation to it (0x063B, ~250 times a day) and asks it
+  for 0x063D, but 0x380 never answers or sends anything. The heat module addresses a component that isn't installed.
+- **Heartbeat every 7 minutes:** the manager sends INITIALISIERUNG (0x00FE, system) to 0x119, 0x319, 0x383, 0x519
+  and 0x603, and 0x601 sends one to 0x301. Only 0x100 (control panel) and 0x500 (heat module) answer; 0x119, 0x319,
+  0x383, 0x519, 0x603 and 0x301 are group or unused addresses. 0x601 sends nothing else – probably a second address
+  inside the manager (0x600–0x603 are mixer-module addresses in the Elster table).
+- **0x680 BUSKONFIGURATION (0x00FD, system) every 8 minutes, sent with CAN ID 0x680** (`680#D600FD08000000`, to
+  0x680 itself, value 0x0800): it keeps coming with the exporter stopped (candump 2026-12-22 10:33), and only the CAN
+  HAT is connected from outside – so a component inside the heat pump/manager uses the PC/ComfortSoft address 0x680
+  (probably the manager's own service interface announcing itself). The exporter shares that CAN ID; two nodes
+  sending the same ID at the same moment would collide (error frame, retransmission). Rare at 1 frame per 8 min,
+  but a reason to give the exporter its own ID (0x6A1/0x6A2 are other PC addresses in the Elster table) – to be
+  tested whether the units answer requests from there.
+
+**0x700 is the I/O of the hydraulic module** – 3 days of 5-minute means against the new metrics:
+
+| Index | Relation | r | Meaning |
+|---|---|---|---|
+| 0xFE07 | = 1.955 × `stiebel_heating_flow_rate_liters_per_minute` + 0.05 | 1.000 | raw signal of the flow sensor (≈ 2 per l/min, probably its pulse frequency in Hz) |
+| 0xFE09 | = 55.2 × `stiebel_heating_pressure_bar` + 112.0 | 1.000 | raw signal of the pressure sensor (200 = 1.59 bar); the "pressure" guess was right, the "0.01 bar" scale wrong |
+| 0xFE1B | 100 with the pump off, ≈ 93 − 6 × flow rate while running (1 at 15–17 l/min) | −0.98 | PWM of the circulation pump, inverted (100 % = stop) – confirmed |
+| 0xFE4C | constant 18 | – | still unknown (configuration) |
+| 0xFDF3/0xFDF4/0xFDF5 | see 2026-12-07 | | flow of the heat pump, return of the heat pump, flow behind the booster heater |
+
+**Test 2026-12-22 with sender 0x6A1** (`cansend can0 6A1#…` on daedalus): the manager (0x180, AUSSENTEMP), the heat
+module (0x500, WPVORLAUFIST) and the gateway (0x514, 0x06B1) all answered, as `D2 21 …` – the receiver's low 7 bits
+are in the second byte (the exporter decoded only 5 and logged 0x681; fixed together with the new flag
+`-sender-id`). Frames that another process on daedalus sends (here `cansend`) show up in the exporter's frame log
+(SocketCAN loopback), its own don't.
