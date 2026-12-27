@@ -16,8 +16,9 @@ const (
 	IndexHour   uint16 = 0x0125 // STUNDE
 	IndexMinute uint16 = 0x0126 // MINUTE
 
-	// ClockGroup is the group address the manager broadcasts its time to.
-	ClockGroup uint16 = 0x519
+	// ClockGroup is the group address the manager broadcasts its time to (A0 79 on the bus; up to 3.11 decoded as
+	// 0x519).
+	ClockGroup uint16 = 0x579
 )
 
 // clockBlockWindow is the time within which the indexes of a block must arrive; the manager sends them within 50 ms.

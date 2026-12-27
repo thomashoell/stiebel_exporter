@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/brutella/can"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
@@ -88,5 +89,30 @@ func TestManagerClockOffset(t *testing.T) {
 	}
 	if got, ok := e.ManagerClockOffset(); !ok || got != want {
 		t.Errorf("ManagerClockOffset() = %v, %v, want %v", got, ok, want)
+	}
+}
+
+// Frames as logged on the bus (2026-12-22): the tests above encode the group address themselves and would not notice
+// a wrong one.
+func TestManagerClockRecordedFrames(t *testing.T) {
+	e, _ := newTestExporter(t, &fakeBus{})
+	now := time.Date(2026, 12, 22, 11, 18, 4, 0, time.Local)
+	e.clock.now = func() time.Time { return now }
+	broadcast := func(data ...byte) {
+		frm := can.Frame{ID: 0x480, Length: 7}
+		copy(frm.Data[:], data)
+		e.HandleFrame(frm)
+	}
+
+	broadcast(0xA0, 0x79, 0xFA, 0x01, 0x26, 18, 0) // MINUTE
+	broadcast(0xA0, 0x79, 0xFA, 0x01, 0x25, 11, 0) // STUNDE
+	broadcast(0xA0, 0x79, 0xFA, 0x01, 0x22, 22, 0) // TAG
+	broadcast(0xA0, 0x79, 0xFA, 0x01, 0x23, 12, 0) // MONAT
+	broadcast(0xA0, 0x79, 0xFA, 0x01, 0x24, 26, 0) // JAHR
+	now = now.Add(time.Minute)
+	broadcast(0xA0, 0x79, 0xFA, 0x01, 0x26, 19, 0)
+
+	if got, ok := e.ManagerClockOffset(); !ok || got != -4*time.Second {
+		t.Errorf("ManagerClockOffset() = %v, %v, want -4s", got, ok)
 	}
 }

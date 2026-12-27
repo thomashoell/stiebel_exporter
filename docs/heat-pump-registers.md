@@ -871,3 +871,36 @@ module (0x500, WPVORLAUFIST) and the gateway (0x514, 0x06B1) all answered, as `D
 are in the second byte (the exporter decoded only 5 and logged 0x681; fixed together with the new flag
 `-sender-id`). Frames that another process on daedalus sends (here `cansend`) show up in the exporter's frame log
 (SocketCAN loopback), its own don't.
+
+**Since 2026-12-22 11:00:53 UTC daedalus runs 3.12.0 with `-sender-id 0x6A1`.** All units (manager 0x180/0x480,
+heat module 0x500, gateway 0x514, hydraulic module 0x700) answer to 0x6A1, the test registers included.
+
+### 2026-12-27: Group addresses renamed, manager clock lost in 3.12.0, 0x680 silent
+
+**Receiver IDs in this document:** up to 3.11 the exporter decoded only 5 of the 7 low receiver bits. The bytes on the
+bus are unchanged, but the group addresses are really `0x?79`: 0x119 → **0x179**, 0x319 → **0x379**, 0x519 →
+**0x579** (bytes `x0 79`, 0x79 = broadcast). 0x301, 0x383 and 0x603 were right. The sections above keep the old names.
+With these names the bus is unchanged: 405 of the 406 sender/receiver/type/index combinations of 22.12., nothing new.
+
+**Regression in 3.12.0:** the clock tracker still compared with 0x519, so `stiebel_manager_clock_offset_seconds` is
+missing since 2026-12-22 11:00 UTC and `-clock-sync` does nothing (fixed: ClockGroup = 0x579, test with recorded
+frames). According to the frame log the manager was 5.8 s behind on 27.12. (4.3 s on 22.12., ≈ −0.3 s/day).
+
+**The missing combination is 0x680 BUSKONFIGURATION:** ~180 per day while the exporter sent with 0x680, last seen
+2026-12-22 11:05:04 UTC, 4 minutes after the exporter changed to 0x6A1, none in the five days since. So the frame is
+probably tied to traffic from 0x680 (a participant that keeps a PC at 0x680 registered for a few minutes after its
+last request) rather than sent by a permanent component; the frame at 10:33 with the exporter stopped for only ~4
+minutes fits that. No such frame appeared for 0x6A1.
+
+**Days 22.–26.12.:**
+
+| Day | Outdoor avg / min | Starts | On | Defrosts | Hot water | WPM electricity | Calibrated | Heat | COP WPM / calibrated | Max Hz |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 22.12. (exporter down 9 min) | 4.4 / 2.5 °C | 14 | 66 % | 13 | 4 | 17.2 kWh | 20.3 kWh | 90.8 kWh | 5.3 / 4.5 | 62 |
+| 23.12. | 4.2 / 0.7 °C | 14 | 69 % | 13 | 3 | 18.5 kWh | 21.9 kWh | 94.4 kWh | 5.1 / 4.3 | 82 |
+| 24.12. | 8.6 / 7.2 °C | 16 | 57 % | 3 | 3 | 10.7 kWh | 13.1 kWh | 71.1 kWh | 6.6 / 5.4 | 51 |
+| 25.12. | 10.0 / 8.5 °C | 15 | 52 % | 2 | 3 | 9.6 kWh | 11.6 kWh | 65.9 kWh | 6.9 / 5.7 | 51 |
+| 26.12. | 10.3 / 7.5 °C | 13 | 60 % | 3 | 3 | 10.5 kWh | 13.4 kWh | 72.4 kWh | 6.9 / 5.4 | 51 |
+
+No booster heater, heating pressure 1.57–1.94 bar. 26.12. 10:10–10:30 UTC: a large draw emptied the hot water tank
+(43.7 → 13.1 °C at the sensor); recharged to 48.5 °C by 12:50 UTC with the compressor alone.
